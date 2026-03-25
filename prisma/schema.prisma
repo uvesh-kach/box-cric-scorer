@@ -1,0 +1,170 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
+// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
+
+generator client {
+  provider = "prisma-client"
+  output   = "../lib/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+//////////////////////////////////////////////////////
+// 👤 PLAYER
+//////////////////////////////////////////////////////
+
+model Player {
+  id        String   @id @default(uuid())
+  name      String
+  createdAt DateTime @default(now())
+
+  // Relations
+  battingInnings BattingInnings[]
+  bowlingInnings BowlingInnings[]
+  matchPlayers   MatchPlayer[]
+}
+
+//////////////////////////////////////////////////////
+// 🏏 MATCH
+//////////////////////////////////////////////////////
+
+model Match {
+  id        String   @id @default(uuid())
+  teamA     String
+  teamB     String
+  overs     Int
+  status    String // live | completed
+  createdAt DateTime @default(now())
+
+  // Relations
+  innings Innings[]
+  players MatchPlayer[]
+
+  // Optional: group matches into series
+  seriesId       String?
+  series         Series?          @relation(fields: [seriesId], references: [id])
+  battingInnings BattingInnings[]
+  bowlingInnings BowlingInnings[]
+}
+
+//////////////////////////////////////////////////////
+// 🔗 MATCH PLAYERS (who played in match)
+//////////////////////////////////////////////////////
+
+model MatchPlayer {
+  id String @id @default(uuid())
+
+  matchId  String
+  playerId String
+  team     String // A or B
+
+  match  Match  @relation(fields: [matchId], references: [id])
+  player Player @relation(fields: [playerId], references: [id])
+}
+
+//////////////////////////////////////////////////////
+// 🏏 INNINGS
+//////////////////////////////////////////////////////
+
+model Innings {
+  id String @id @default(uuid())
+
+  matchId     String
+  battingTeam String // A or B
+
+  totalRuns Int @default(0)
+  wickets   Int @default(0)
+  overs     Int @default(0)
+  balls     Int @default(0)
+
+  match Match @relation(fields: [matchId], references: [id])
+
+  // Relations
+  ballEvents Ball[]
+  batting    BattingInnings[]
+  bowling    BowlingInnings[]
+}
+
+//////////////////////////////////////////////////////
+// ⚾ BALL EVENTS (CORE ENGINE DATA)
+//////////////////////////////////////////////////////
+
+model Ball {
+  id String @id @default(uuid())
+
+  inningsId String
+
+  overNumber Int
+  ballNumber Int
+
+  runs       Int
+  extraType  String? // wide | no-ball
+  isWicket   Boolean @default(false)
+  wicketType String?
+
+  strikerId String?
+  bowlerId  String?
+
+  innings Innings @relation(fields: [inningsId], references: [id])
+}
+
+//////////////////////////////////////////////////////
+// 🧢 BATTING PERFORMANCE (PER MATCH)
+//////////////////////////////////////////////////////
+
+model BattingInnings {
+  id String @id @default(uuid())
+
+  matchId  String
+  playerId String
+
+  runs  Int     @default(0)
+  balls Int     @default(0)
+  fours Int     @default(0)
+  sixes Int     @default(0)
+  isOut Boolean @default(false)
+
+  match     Match    @relation(fields: [matchId], references: [id])
+  player    Player   @relation(fields: [playerId], references: [id])
+  innings   Innings? @relation(fields: [inningsId], references: [id])
+  inningsId String?
+}
+
+//////////////////////////////////////////////////////
+// 🎯 BOWLING PERFORMANCE (PER MATCH)
+//////////////////////////////////////////////////////
+
+model BowlingInnings {
+  id String @id @default(uuid())
+
+  matchId  String
+  playerId String
+
+  overs   Int @default(0)
+  balls   Int @default(0)
+  runs    Int @default(0)
+  wickets Int @default(0)
+  maidens Int @default(0)
+
+  match     Match    @relation(fields: [matchId], references: [id])
+  player    Player   @relation(fields: [playerId], references: [id])
+  innings   Innings? @relation(fields: [inningsId], references: [id])
+  inningsId String?
+}
+
+//////////////////////////////////////////////////////
+// 🏆 SERIES (GROUP OF MATCHES)
+//////////////////////////////////////////////////////
+
+model Series {
+  id        String   @id @default(uuid())
+  name      String?
+  createdAt DateTime @default(now())
+
+  matches Match[]
+}
