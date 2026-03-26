@@ -1,10 +1,19 @@
 "use client"
 
+import { useEffect } from "react"
 import { BallEvent, Player } from "@/lib/types"
 import { useMatchStore } from "@/store/matchStore"
 
 export default function LiveMatch() {
-  const { match, addBall } = useMatchStore()
+  const { match, hydrated, hydrateMatch, addBall } = useMatchStore()
+
+  useEffect(() => {
+    hydrateMatch()
+  }, [hydrateMatch])
+
+  if (!hydrated) {
+    return <div className="p-3">Loading match...</div>
+  }
 
   if (!match) return <div className="p-3">No active match</div>
 
@@ -37,6 +46,12 @@ export default function LiveMatch() {
     match.events,
     match.striker.id,
     match.nonStriker.id
+  )
+  const bowlerStats = getCurrentBowlerStats(
+    match.events,
+    match.bowler.id,
+    match.wideExtra,
+    match.noBallExtra
   )
 
   return (
@@ -74,7 +89,13 @@ export default function LiveMatch() {
 
       {/* BOWLER */}
       <div className="border p-2 rounded text-sm">
-        Bowler: {match.bowler.name}
+        <div className="flex justify-between">
+          <span className="font-semibold">{match.bowler.name}</span>
+          <span className="font-semibold">
+            {bowlerStats.overs} ov • {bowlerStats.runs} runs •{" "}
+            {bowlerStats.wickets} wkts
+          </span>
+        </div>
       </div>
 
       {/* RUN BUTTONS */}
@@ -153,4 +174,45 @@ function getCurrentBatterStats(
   }
 
   return stats
+}
+
+function getCurrentBowlerStats(
+  events: BallEvent[],
+  bowlerId: string,
+  wideExtra: boolean,
+  noBallExtra: boolean
+) {
+  let legalBalls = 0
+  let runs = 0
+  let wickets = 0
+
+  for (const event of events) {
+    if (event.bowledById !== bowlerId) {
+      continue
+    }
+
+    runs += event.runs
+
+    if (event.extraType === "wide") {
+      if (wideExtra) {
+        runs += 1
+      }
+    } else if (event.extraType === "no-ball") {
+      if (noBallExtra) {
+        runs += 1
+      }
+    } else {
+      legalBalls += 1
+    }
+
+    if (event.isWicket) {
+      wickets += 1
+    }
+  }
+
+  return {
+    overs: `${Math.floor(legalBalls / 6)}.${legalBalls % 6}`,
+    runs,
+    wickets,
+  }
 }

@@ -1,10 +1,12 @@
 import { create } from "zustand"
 import { MatchState, BallEvent } from "@/lib/types"
 import { applyBall } from "@/lib/match-engine"
-import { saveMatch } from "@/lib/storage"
+import { clearMatch, loadMatch, saveMatch } from "@/lib/storage"
 
 type Store = {
   match: MatchState | null
+  hydrated: boolean
+  hydrateMatch: () => void
   setMatch: (m: MatchState) => void
   addBall: (ball: BallEvent) => void
   reset: () => void
@@ -12,8 +14,23 @@ type Store = {
 
 export const useMatchStore = create<Store>((set, get) => ({
   match: null,
+  hydrated: false,
 
-  setMatch: (m) => set({ match: m }),
+  hydrateMatch: () => {
+    if (get().hydrated || typeof window === "undefined") {
+      return
+    }
+
+    set({
+      match: loadMatch(),
+      hydrated: true,
+    })
+  },
+
+  setMatch: (m) => {
+    saveMatch(m)
+    set({ match: m })
+  },
 
   addBall: (ball) => {
     const current = get().match
@@ -27,5 +44,8 @@ export const useMatchStore = create<Store>((set, get) => ({
     saveMatch(updated)
   },
 
-  reset: () => set({ match: null })
+  reset: () => {
+    clearMatch()
+    set({ match: null })
+  }
 }))

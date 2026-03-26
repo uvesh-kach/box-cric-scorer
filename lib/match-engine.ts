@@ -5,6 +5,7 @@ export function applyBall(state: MatchState, ball: BallEvent) {
   const scoredBall: BallEvent = {
     ...ball,
     facedById: state.striker.id,
+    bowledById: state.bowler.id,
   }
 
   let isLegalBall = true

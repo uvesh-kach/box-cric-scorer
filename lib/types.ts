@@ -9,6 +9,7 @@ export type BallEvent = {
   wicketType?: string
   extraType?: "wide" | "no-ball"
   facedById?: string
+  bowledById?: string
 }
 
 export type MatchState = {
