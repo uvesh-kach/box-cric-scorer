@@ -36,7 +36,7 @@ export function wicketCountsForBowler(wicketType?: WicketType) {
   return wicketType !== "run_out" && wicketType !== "retired_out"
 }
 
-export function applyBall(state: MatchState, ball: BallEvent) {
+export function applyBall(state: MatchState, ball: BallEvent): MatchState {
   if (state.status !== "live") {
     return state
   }
@@ -52,7 +52,7 @@ export function applyBall(state: MatchState, ball: BallEvent) {
     }
   }
 
-  const newState = { ...state }
+  const newState: MatchState = { ...state }
   const legalDelivery = isLegalDelivery(ball)
   const scoredBall: BallEvent = {
     ...ball,
