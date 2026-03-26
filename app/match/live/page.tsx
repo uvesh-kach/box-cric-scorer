@@ -208,11 +208,12 @@ export default function LiveMatch() {
             <div className="text-lg font-semibold">
               {match.teamA} vs {match.teamB}
             </div>
-            <div className="mt-1 text-xs uppercase tracking-[0.18em] text-slate-400">
-              Live scoring
+            <div className="mt-1 inline-flex items-center gap-2 text-xs animate-pulse uppercase tracking-[0.18em] text-emerald-600">
+              <span className="h-2 w-2 rounded-full bg-emerald-500 "></span>
+              Live
             </div>
           </div>
-          <div className="rounded-2xl border border-slate-200 bg-slate-50 px-3 py-2 text-right">
+          <div className="rounded-2xl border border-slate-200 bg-slate-50 px-5 py-2 text-right">
             <div className="text-[11px] uppercase tracking-[0.18em] text-slate-400">
               Overs
             </div>

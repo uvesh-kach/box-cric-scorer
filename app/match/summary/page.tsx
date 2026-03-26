@@ -61,9 +61,18 @@ export default function MatchSummaryPage() {
   return (
     <div className="space-y-4 p-3">
       <div className="rounded-2xl border p-4">
+        <div className="flex items-center gap-3">
         <div className="text-lg font-semibold">
           {match.teamA} vs {match.teamB}
         </div>
+        {match.status !== "completed" && (
+            <div className="mt-1 inline-flex items-center gap-2 text-xs animate-pulse uppercase tracking-[0.18em] text-emerald-600">
+              <span className="h-2 w-2 rounded-full bg-emerald-500 "></span>
+              Live
+            </div>
+        )}
+        </div>
+       
         <div className="mt-2 text-2xl font-bold">{summary.headline}</div>
         {summary.detail && (
           <div className="mt-1 text-sm text-slate-500">{summary.detail}</div>
