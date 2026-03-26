@@ -87,6 +87,10 @@ export default function RematchPage() {
     return <div className="p-4">No finished match available for rematch.</div>
   }
 
+  if (match && match.status !== "completed") {
+    return <div className="p-4">Finish the current match before starting a rematch.</div>
+  }
+
   return (
     <div className="space-y-4 p-3">
       <div>

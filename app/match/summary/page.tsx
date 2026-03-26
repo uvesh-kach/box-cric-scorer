@@ -111,13 +111,19 @@ export default function MatchSummaryPage() {
         <InningsScorecard match={match} innings={selectedInnings} />
       )}
 
-      <div className="grid grid-cols-2 gap-2">
-        <button
-          onClick={handleRematch}
-          className="rounded-xl border px-4 py-3 text-sm font-medium"
-        >
-          Rematch
-        </button>
+      <div
+        className={`grid gap-2 ${
+          match.status === "completed" ? "grid-cols-2" : "grid-cols-1"
+        }`}
+      >
+        {match.status === "completed" && (
+          <button
+            onClick={handleRematch}
+            className="rounded-xl border px-4 py-3 text-sm font-medium"
+          >
+            Rematch
+          </button>
+        )}
         <button
           onClick={handleEndMatch}
           className="rounded-xl border bg-slate-900 px-4 py-3 text-sm font-medium text-white"
