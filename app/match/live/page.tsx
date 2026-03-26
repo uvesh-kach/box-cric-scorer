@@ -200,17 +200,29 @@ export default function LiveMatch() {
   }
 
   return (
-    <div className="p-2 space-y-3">
-      <div className="border p-2 rounded">
-        <div className="text-lg font-semibold">
-          {match.teamA} vs {match.teamB}
+    <div className="min-h-screen bg-[radial-gradient(circle_at_top,#fde68a,transparent_26%),linear-gradient(180deg,#fff7ed_0%,#ffffff_45%,#f8fafc_100%)] px-2 py-3 pb-24">
+      <div className="mx-auto max-w-3xl space-y-3">
+      <div className="rounded-3xl border border-amber-200 bg-white/90 p-4 shadow-sm backdrop-blur">
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <div className="text-lg font-semibold">
+              {match.teamA} vs {match.teamB}
+            </div>
+            <div className="mt-1 text-xs uppercase tracking-[0.18em] text-slate-400">
+              Live scoring
+            </div>
+          </div>
+          <div className="rounded-2xl border border-slate-200 bg-slate-50 px-3 py-2 text-right">
+            <div className="text-[11px] uppercase tracking-[0.18em] text-slate-400">
+              Overs
+            </div>
+            <div className="text-sm font-semibold text-slate-900">{overText}</div>
+          </div>
         </div>
 
-        <div className="text-2xl font-bold">{scoreText}</div>
-
-        <div className="text-sm text-gray-500">Overs: {overText}</div>
+        <div className="mt-4 text-4xl font-bold tracking-tight">{scoreText}</div>
         {(inningsComplete || inningsBreak) && (
-          <div className="text-xs text-gray-500">
+          <div className="mt-2 text-xs text-gray-500">
             {inningsComplete
               ? match.currentInnings === 2 && chaseInfo
                 ? chaseInfo.resultText
@@ -219,19 +231,13 @@ export default function LiveMatch() {
           </div>
         )}
         {chaseInfo && (
-          <div className="text-xs text-gray-500">
+          <div className="mt-1 text-xs text-gray-500">
             {inningsComplete ? chaseInfo.resultText : chaseInfo.summaryText}
           </div>
         )}
-        <button
-          onClick={() => router.push("/match/summary")}
-          className="mt-3 rounded-xl border px-3 py-2 text-xs font-medium"
-        >
-          View scorecard
-        </button>
       </div>
 
-      <div className="rounded border p-2 text-sm">
+      <div className="rounded-3xl border bg-white/90 p-3 text-sm shadow-sm backdrop-blur">
         <div className="flex items-start gap-3">
           <div className="min-w-0 flex-1 space-y-1">
             {battingRows.map((player) => {
@@ -244,7 +250,7 @@ export default function LiveMatch() {
                   className={`flex items-baseline justify-between ${
                     isStriker ? "font-bold" : "font-medium"
                   }`}
-                  style={{width : "6.5rem"}}
+                  style={{width: "6.5rem"}}
                 >
                   <span className="truncate">
                     {player.name}
@@ -258,11 +264,16 @@ export default function LiveMatch() {
             })}
           </div>
 
-          <div className="ml-auto flex shrink-0 flex-col items-end justify-between gap-1 text-right">
-            <span className="font-semibold">{match.bowler.name}</span>
-            <span className="text-xs font-semibold sm:text-sm">
+          <div className="ml-auto flex shrink-0 flex-col justify-between gap-1 rounded-2xl">
+            <span className="text-[11px] uppercase tracking-[0.18em] text-slate-400">
+              Bowler
+            </span>
+            <div className="flex gap-3 items-center">
+            <span className="font-semibold text-slate-900">{match.bowler.name}</span>
+            <span className="font-semibold text-slate-900">
               {formatBowlerFigures(bowlerStats)}
             </span>
+            </div>
           </div>
         </div>
       </div>
@@ -275,7 +286,7 @@ export default function LiveMatch() {
             disabled={
               !canScoreBall
             }
-            className="border p-2 font-medium disabled:opacity-50"
+            className="rounded-2xl border bg-white/90 p-3 text-base font-semibold shadow-sm backdrop-blur disabled:opacity-50"
           >
             {r}
           </button>
@@ -288,7 +299,7 @@ export default function LiveMatch() {
           disabled={
             !canScoreBall
           }
-          className="border p-2 text-xs disabled:opacity-50"
+          className="rounded-2xl border bg-white/90 p-3 text-xs font-medium shadow-sm backdrop-blur disabled:opacity-50"
         >
           Wide
         </button>
@@ -298,7 +309,7 @@ export default function LiveMatch() {
           disabled={
             !canScoreBall
           }
-          className="border p-2 text-xs disabled:opacity-50"
+          className="rounded-2xl border bg-white/90 p-3 text-xs font-medium shadow-sm backdrop-blur disabled:opacity-50"
         >
           No Ball
         </button>
@@ -306,21 +317,13 @@ export default function LiveMatch() {
         <button
           onClick={openWicketDialog}
           disabled={!canScoreBall}
-          className="border p-2 text-xs text-red-600 disabled:opacity-50"
+          className="rounded-2xl border bg-white/90 p-3 text-xs font-medium text-red-600 shadow-sm backdrop-blur disabled:opacity-50"
         >
           Wicket
         </button>
       </div>
 
-      <button
-        onClick={undoLastBall}
-        disabled={!canUndoBall}
-        className="w-full rounded-xl border px-4 py-3 text-sm font-medium disabled:opacity-50"
-      >
-        Undo last ball
-      </button>
-
-      <div className="border p-2 rounded text-xs">
+      <div className="rounded-3xl border bg-white/90 p-3 text-xs shadow-sm backdrop-blur">
         <div className="mb-1 font-medium">
           {inningsClosed
             ? `Last Over (${displayedOverNumber})`
@@ -342,6 +345,23 @@ export default function LiveMatch() {
             )
           )}
         </div>
+      </div>
+
+      <div className="grid grid-cols-2 gap-2">
+        <button
+          onClick={undoLastBall}
+          disabled={!canUndoBall}
+          className="w-full rounded-2xl border bg-white/90 px-4 py-3 text-sm font-medium shadow-sm backdrop-blur disabled:opacity-50"
+        >
+          Undo last ball
+        </button>
+        <button
+          onClick={() => router.push("/match/summary")}
+          className="w-full rounded-2xl border bg-slate-900 px-4 py-3 text-sm font-medium text-white shadow-sm"
+        >
+          View scorecard
+        </button>
+      </div>
       </div>
 
       {waitingForNextBatter && (
