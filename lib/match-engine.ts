@@ -1,53 +1,74 @@
 import { BallEvent, MatchState } from "@/lib/types"
 
+export const BALLS_PER_OVER = 6
+
+export function isLegalDelivery(ball: BallEvent) {
+  return !ball.extraType
+}
+
+export function getExtraRuns(
+  ball: BallEvent,
+  rules: Pick<MatchState, "wideExtra" | "noBallExtra">
+) {
+  if (ball.extraType === "wide") {
+    return rules.wideExtra ? 1 : 0
+  }
+
+  if (ball.extraType === "no-ball") {
+    return rules.noBallExtra ? 1 : 0
+  }
+
+  return 0
+}
+
+export function getTotalRunsForBall(
+  ball: BallEvent,
+  rules: Pick<MatchState, "wideExtra" | "noBallExtra">
+) {
+  return ball.runs + getExtraRuns(ball, rules)
+}
+
 export function applyBall(state: MatchState, ball: BallEvent) {
+  if (state.status !== "live") {
+    return state
+  }
+
+  if (state.pendingBatterSlot || state.pendingBowlerChange) {
+    return state
+  }
+
+  if (state.overs >= state.oversPerInnings && state.balls === 0) {
+    return {
+      ...state,
+      status: "completed",
+    }
+  }
+
   const newState = { ...state }
+  const legalDelivery = isLegalDelivery(ball)
   const scoredBall: BallEvent = {
     ...ball,
     facedById: state.striker.id,
     bowledById: state.bowler.id,
-  }
-
-  let isLegalBall = true
-
-  // extras
-  if (scoredBall.extraType === "wide") {
-    if (newState.wideExtra) {
-      newState.score += 1
-    }
-    isLegalBall = false
-  }
-
-  if (scoredBall.extraType === "no-ball") {
-    if (newState.noBallExtra) {
-      newState.score += 1
-    }
-    isLegalBall = false
+    overNumber: state.overs + 1,
+    isLegalDelivery: legalDelivery,
   }
 
   // runs
-  newState.score += scoredBall.runs
+  newState.score += getTotalRunsForBall(scoredBall, newState)
 
   // wicket
   if (scoredBall.isWicket) {
     newState.wickets += 1
+    newState.dismissedPlayerIds = [
+      ...newState.dismissedPlayerIds,
+      state.striker.id,
+    ]
   }
 
   // ball count
-  if (isLegalBall) {
+  if (legalDelivery) {
     newState.balls += 1
-  }
-
-  // over complete
-  if (newState.balls === 6) {
-    newState.overs += 1
-    newState.balls = 0
-
-    // change strike
-    ;[newState.striker, newState.nonStriker] = [
-      newState.nonStriker,
-      newState.striker,
-    ]
   }
 
   // rotate strike
@@ -58,7 +79,69 @@ export function applyBall(state: MatchState, ball: BallEvent) {
     ]
   }
 
+  // over complete
+  if (newState.balls === BALLS_PER_OVER) {
+    newState.overs += 1
+    newState.balls = 0
+    newState.pendingBowlerChange = true
+
+    // change strike
+    ;[newState.striker, newState.nonStriker] = [
+      newState.nonStriker,
+      newState.striker,
+    ]
+  }
+
   newState.events = [...newState.events, scoredBall]
+
+  if (
+    newState.currentInnings === 2 &&
+    newState.target !== null &&
+    newState.score >= newState.target
+  ) {
+    newState.status = "completed"
+    return newState
+  }
+
+  if (scoredBall.isWicket) {
+    const battingPlayers =
+      newState.battingTeam === "A" ? newState.playersA : newState.playersB
+
+    const availableBatters = battingPlayers.filter(
+      (player) =>
+        player.id !== newState.striker.id &&
+        player.id !== newState.nonStriker.id &&
+        !newState.dismissedPlayerIds.includes(player.id)
+    )
+
+    if (availableBatters.length === 0) {
+      if (newState.currentInnings === 1) {
+        newState.firstInningsScore = newState.score
+        newState.target = newState.score + 1
+        newState.status = "innings_break"
+      } else {
+        newState.status = "completed"
+      }
+      newState.pendingBatterSlot = null
+      newState.pendingBowlerChange = false
+    } else if (newState.balls === 0) {
+      newState.striker = state.nonStriker
+      newState.pendingBatterSlot = "nonStriker"
+    } else {
+      newState.pendingBatterSlot = "striker"
+    }
+  }
+
+  if (newState.overs >= newState.oversPerInnings && newState.balls === 0) {
+    if (newState.currentInnings === 1) {
+      newState.firstInningsScore = newState.score
+      newState.target = newState.score + 1
+      newState.status = "innings_break"
+    } else {
+      newState.status = "completed"
+    }
+    newState.pendingBowlerChange = false
+  }
 
   return newState
 }

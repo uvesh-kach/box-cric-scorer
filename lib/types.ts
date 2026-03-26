@@ -10,12 +10,17 @@ export type BallEvent = {
   extraType?: "wide" | "no-ball"
   facedById?: string
   bowledById?: string
+  overNumber?: number
+  isLegalDelivery?: boolean
 }
 
 export type MatchState = {
   id: string
   teamA: string
   teamB: string
+  battingTeam: "A" | "B"
+  firstInningsScore: number | null
+  target: number | null
   oversPerInnings: number
   wideExtra: boolean
   noBallExtra: boolean
@@ -26,6 +31,9 @@ export type MatchState = {
   nonStriker: Player
   bowler: Player
   battingOrder: Player[]
+  dismissedPlayerIds: string[]
+  pendingBatterSlot: "striker" | "nonStriker" | null
+  pendingBowlerChange: boolean
 
   score: number
   wickets: number
@@ -36,5 +44,5 @@ export type MatchState = {
 
   events: BallEvent[]
 
-  status: "live" | "completed"
+  status: "live" | "innings_break" | "completed"
 }
