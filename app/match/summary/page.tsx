@@ -175,17 +175,25 @@ function InningsScorecard({
       <div className="rounded-2xl border p-4">
         <div className="mb-3 text-sm font-semibold">Bowling - {bowlingTeamName}</div>
         <div className="space-y-2">
+          {scorecard.bowling.length > 0 && (
+            <div className="grid grid-cols-[minmax(0,1fr)_3rem_3rem_3rem_4rem] gap-2 rounded-xl bg-slate-50 px-3 py-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-500">
+              <div>Bowler</div>
+              <div className="text-right">O</div>
+              <div className="text-right">R</div>
+              <div className="text-right">W</div>
+              <div className="text-right">Econ</div>
+            </div>
+          )}
           {scorecard.bowling.map((entry) => (
             <div
               key={entry.player.id}
-              className="flex items-center justify-between border-b pb-2 last:border-b-0 last:pb-0"
+              className="grid grid-cols-[minmax(0,1fr)_3rem_3rem_3rem_4rem] gap-2 rounded-xl border px-3 py-3 text-sm"
             >
-              <div className="font-medium">{entry.player.name}</div>
-              <div className="text-right text-sm">
-                <div className="font-semibold">
-                  {Math.floor(entry.balls / 6)}.{entry.balls % 6}({entry.runs}) / {entry.wickets}
-                </div>
-              </div>
+              <div className="truncate font-medium">{entry.player.name}</div>
+              <div className="text-right font-semibold">{formatOvers(entry.balls)}</div>
+              <div className="text-right font-semibold">{entry.runs}</div>
+              <div className="text-right font-semibold">{entry.wickets}</div>
+              <div className="text-right font-semibold">{formatEconomy(entry.balls, entry.runs)}</div>
             </div>
           ))}
           {scorecard.bowling.length === 0 && (
@@ -203,4 +211,16 @@ function getInningsLabel(
 ) {
   const teamName = innings.battingTeam === "A" ? match.teamA : match.teamB
   return `${teamName} ${innings.inningsNumber}`
+}
+
+function formatOvers(balls: number) {
+  return `${Math.floor(balls / 6)}.${balls % 6}`
+}
+
+function formatEconomy(balls: number, runs: number) {
+  if (balls === 0) {
+    return "0.00"
+  }
+
+  return ((runs * 6) / balls).toFixed(2)
 }

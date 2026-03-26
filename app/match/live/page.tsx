@@ -483,6 +483,13 @@ export default function LiveMatch() {
             </div>
 
             <div className="mt-4 grid max-h-80 gap-2 overflow-y-auto">
+              <div className="grid grid-cols-[minmax(0,1fr)_3rem_3rem_3rem_4rem] gap-2 rounded-xl bg-slate-50 px-3 py-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-500">
+                <div>Bowler</div>
+                <div className="text-right">O</div>
+                <div className="text-right">R</div>
+                <div className="text-right">W</div>
+                <div className="text-right">Econ</div>
+              </div>
               {bowlerOptions.map(({ player, stats }) => {
                 const isCurrentBowler = player.id === match.bowler.id
 
@@ -491,16 +498,25 @@ export default function LiveMatch() {
                     key={player.id}
                     onClick={() => selectNextBowler(player)}
                     disabled={isCurrentBowler}
-                    className={`rounded-xl border px-3 py-3 text-left text-sm ${
+                    className={`grid grid-cols-[minmax(0,1fr)_3rem_3rem_3rem_4rem] gap-2 rounded-xl border px-3 py-3 text-left text-sm ${
                       isCurrentBowler
                         ? "cursor-not-allowed border-slate-200 bg-slate-100 text-slate-400"
                         : "border-blue-200 bg-blue-50 text-slate-900"
                     }`}
                   >
-                    <div className="font-medium">{player.name}</div>
-                    <div className="mt-1 text-xs opacity-80">
-                      {formatBowlerFigures(stats)}
-                      {isCurrentBowler ? " | current bowler" : ""}
+                    <div className="min-w-0">
+                      <div className="truncate font-medium">{player.name}</div>
+                      {isCurrentBowler && (
+                        <div className="mt-1 text-[11px] uppercase tracking-[0.18em] opacity-70">
+                          Current
+                        </div>
+                      )}
+                    </div>
+                    <div className="text-right font-semibold">{stats.overs}</div>
+                    <div className="text-right font-semibold">{stats.runs}</div>
+                    <div className="text-right font-semibold">{stats.wickets}</div>
+                    <div className="text-right font-semibold">
+                      {formatBowlerEconomy(stats.overs, stats.runs)}
                     </div>
                   </button>
                 )
@@ -827,6 +843,17 @@ function formatBowlerFigures(stats: {
   wickets: number
 }) {
   return `${stats.overs} (${stats.runs}) / ${stats.wickets}`
+}
+
+function formatBowlerEconomy(overs: string, runs: number) {
+  const [completedOvers, balls] = overs.split(".").map(Number)
+  const totalBalls = completedOvers * BALLS_PER_OVER + balls
+
+  if (!totalBalls) {
+    return "0.00"
+  }
+
+  return ((runs * BALLS_PER_OVER) / totalBalls).toFixed(2)
 }
 
 function formatBallForOver(
