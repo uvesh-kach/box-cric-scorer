@@ -2,6 +2,7 @@ import { create } from "zustand"
 import { BallEvent, MatchState, Player } from "@/lib/types"
 import { applyBall } from "@/lib/match-engine"
 import { clearMatch, loadMatch, saveMatch } from "@/lib/storage"
+import { snapshotCurrentInnings, upsertInningsHistory } from "@/lib/match-summary"
 
 type Store = {
   match: MatchState | null
@@ -38,6 +39,7 @@ export const useMatchStore = create<Store>((set, get) => ({
       match: storedMatch
         ? {
             ...storedMatch,
+            seriesId: storedMatch.seriesId ?? storedMatch.id,
             battingTeam:
               storedMatch.battingTeam ??
               (storedMatch.playersA.some(
@@ -53,6 +55,7 @@ export const useMatchStore = create<Store>((set, get) => ({
             pendingBowlerChange: storedMatch.pendingBowlerChange ?? false,
             firstInningsScore: storedMatch.firstInningsScore ?? null,
             target: storedMatch.target ?? null,
+            inningsHistory: storedMatch.inningsHistory ?? [],
           }
         : null,
       hydrated: true,
@@ -71,12 +74,22 @@ export const useMatchStore = create<Store>((set, get) => ({
     }
 
     const updated = applyBall(current, ball)
+    const syncedUpdated =
+      updated.status === "innings_break" || updated.status === "completed"
+        ? {
+            ...updated,
+            inningsHistory: upsertInningsHistory(
+              updated.inningsHistory,
+              snapshotCurrentInnings(updated)
+            ),
+          }
+        : updated
 
     set((state) => ({
-      match: updated,
+      match: syncedUpdated,
       history: [...state.history, current],
     }))
-    saveMatch(updated)
+    saveMatch(syncedUpdated)
   },
 
   undoLastBall: () => {
@@ -152,6 +165,10 @@ export const useMatchStore = create<Store>((set, get) => ({
       balls: 0,
       currentInnings: 2,
       events: [],
+      inningsHistory: upsertInningsHistory(
+        current.inningsHistory,
+        snapshotCurrentInnings(current)
+      ),
       status: "live",
     }
 
@@ -173,12 +190,20 @@ export const useMatchStore = create<Store>((set, get) => ({
             target: current.target ?? current.score + 1,
             pendingBatterSlot: null,
             pendingBowlerChange: false,
+            inningsHistory: upsertInningsHistory(
+              current.inningsHistory,
+              snapshotCurrentInnings(current)
+            ),
             status: "innings_break",
           }
         : {
             ...current,
             pendingBatterSlot: null,
             pendingBowlerChange: false,
+            inningsHistory: upsertInningsHistory(
+              current.inningsHistory,
+              snapshotCurrentInnings(current)
+            ),
             status: "completed",
           }
 

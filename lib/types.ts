@@ -3,10 +3,21 @@ export type Player = {
   name: string
 }
 
+export type WicketType =
+  | "bowled"
+  | "lbw"
+  | "caught"
+  | "stumping"
+  | "run_out"
+  | "hit_wicket"
+  | "retired_out"
+
 export type BallEvent = {
   runs: number
   isWicket?: boolean
-  wicketType?: string
+  wicketType?: WicketType
+  dismissedPlayerId?: string
+  fielderId?: string
   extraType?: "wide" | "no-ball"
   facedById?: string
   bowledById?: string
@@ -16,6 +27,7 @@ export type BallEvent = {
 
 export type MatchState = {
   id: string
+  seriesId: string
   teamA: string
   teamB: string
   battingTeam: "A" | "B"
@@ -43,6 +55,23 @@ export type MatchState = {
   currentInnings: 1 | 2
 
   events: BallEvent[]
+  inningsHistory?: InningsRecord[]
 
   status: "live" | "innings_break" | "completed"
+}
+
+export type InningsRecord = {
+  inningsNumber: 1 | 2
+  battingTeam: "A" | "B"
+  striker: Player
+  nonStriker: Player
+  bowler: Player
+  score: number
+  wickets: number
+  overs: number
+  balls: number
+  battingOrder: Player[]
+  dismissedPlayerIds: string[]
+  events: BallEvent[]
+  status: MatchState["status"]
 }

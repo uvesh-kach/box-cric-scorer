@@ -1,8 +1,12 @@
-import { BallEvent, MatchState } from "@/lib/types"
+import { BallEvent, MatchState, WicketType } from "@/lib/types"
 
 export const BALLS_PER_OVER = 6
 
 export function isLegalDelivery(ball: BallEvent) {
+  if (ball.wicketType === "retired_out") {
+    return false
+  }
+
   return !ball.extraType
 }
 
@@ -26,6 +30,10 @@ export function getTotalRunsForBall(
   rules: Pick<MatchState, "wideExtra" | "noBallExtra">
 ) {
   return ball.runs + getExtraRuns(ball, rules)
+}
+
+export function wicketCountsForBowler(wicketType?: WicketType) {
+  return wicketType !== "run_out" && wicketType !== "retired_out"
 }
 
 export function applyBall(state: MatchState, ball: BallEvent) {
@@ -53,16 +61,22 @@ export function applyBall(state: MatchState, ball: BallEvent) {
     overNumber: state.overs + 1,
     isLegalDelivery: legalDelivery,
   }
+  const dismissedPlayerId = scoredBall.isWicket
+    ? scoredBall.dismissedPlayerId ?? state.striker.id
+    : undefined
+  if (dismissedPlayerId) {
+    scoredBall.dismissedPlayerId = dismissedPlayerId
+  }
 
   // runs
   newState.score += getTotalRunsForBall(scoredBall, newState)
 
   // wicket
-  if (scoredBall.isWicket) {
+  if (scoredBall.isWicket && dismissedPlayerId) {
     newState.wickets += 1
     newState.dismissedPlayerIds = [
       ...newState.dismissedPlayerIds,
-      state.striker.id,
+      dismissedPlayerId,
     ]
   }
 
@@ -124,11 +138,13 @@ export function applyBall(state: MatchState, ball: BallEvent) {
       }
       newState.pendingBatterSlot = null
       newState.pendingBowlerChange = false
-    } else if (newState.balls === 0) {
-      newState.striker = state.nonStriker
-      newState.pendingBatterSlot = "nonStriker"
     } else {
-      newState.pendingBatterSlot = "striker"
+      const pendingSlot =
+        dismissedPlayerId && newState.nonStriker.id === dismissedPlayerId
+          ? "nonStriker"
+          : "striker"
+
+      newState.pendingBatterSlot = pendingSlot
     }
   }
 

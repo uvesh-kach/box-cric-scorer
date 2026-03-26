@@ -1,0 +1,200 @@
+"use client"
+
+import { useEffect, useMemo, useState } from "react"
+import { useRouter } from "next/navigation"
+import { useMatchStore } from "@/store/matchStore"
+import { useCreateMatchStore } from "@/store/createMatchStore"
+import { clearMatch, saveCompletedMatch } from "@/lib/storage"
+import {
+  getInningsRecords,
+  getInningsScorecard,
+  getMatchResultSummary,
+} from "@/lib/match-summary"
+import { InningsRecord } from "@/lib/types"
+
+export default function MatchSummaryPage() {
+  const router = useRouter()
+  const { match, hydrated, hydrateMatch } = useMatchStore()
+  const preloadFromMatch = useCreateMatchStore((state) => state.preloadFromMatch)
+  const [activeInnings, setActiveInnings] = useState<1 | 2 | null>(null)
+
+  useEffect(() => {
+    hydrateMatch()
+  }, [hydrateMatch])
+
+  const inningsRecords = useMemo(() => {
+    if (!match) {
+      return []
+    }
+
+    return getInningsRecords(match)
+  }, [match])
+
+  if (!hydrated) {
+    return <div className="p-4">Loading summary...</div>
+  }
+
+  if (!match) {
+    return <div className="p-4">No match available</div>
+  }
+
+  const summary = getMatchResultSummary(match)
+  const resolvedActiveInnings =
+    activeInnings ?? inningsRecords[inningsRecords.length - 1]?.inningsNumber ?? 1
+  const selectedInnings =
+    inningsRecords.find((entry) => entry.inningsNumber === resolvedActiveInnings) ??
+    inningsRecords[0]
+
+  const handleEndMatch = () => {
+    saveCompletedMatch(match)
+    clearMatch()
+    useMatchStore.setState({ match: null, history: [] })
+    router.push("/dashboard")
+  }
+
+  const handleRematch = () => {
+    saveCompletedMatch(match)
+    preloadFromMatch(match)
+    router.push("/match/rematch")
+  }
+
+  return (
+    <div className="space-y-4 p-3">
+      <div className="rounded-2xl border p-4">
+        <div className="text-lg font-semibold">
+          {match.teamA} vs {match.teamB}
+        </div>
+        <div className="mt-2 text-2xl font-bold">{summary.headline}</div>
+        {summary.detail && (
+          <div className="mt-1 text-sm text-slate-500">{summary.detail}</div>
+        )}
+        <div className="mt-3 flex gap-2">
+          {match.status !== "completed" && (
+            <button
+              onClick={() => router.push("/match/live")}
+              className="rounded-xl border px-4 py-2 text-sm font-medium"
+            >
+              Back to live match
+            </button>
+          )}
+        </div>
+      </div>
+
+      <div className="">
+        <div className="grid grid-cols-2 gap-2">
+          {inningsRecords.map((innings) => (
+            <button
+              key={innings.inningsNumber}
+              onClick={() => setActiveInnings(innings.inningsNumber)}
+              className={`rounded-xl px-3 py-3 text-left text-sm font-medium flex justify-between align-middle ${
+                resolvedActiveInnings === innings.inningsNumber
+                  ? "bg-slate-900 text-white"
+                  : "border"
+              }`}
+            >
+              <div>{getInningsLabel(match, innings)}</div>
+              <div
+                className={`${
+                  resolvedActiveInnings === innings.inningsNumber
+                    ? "text-slate-200"
+                    : "text-slate-500"
+                }`}
+              >
+                {innings.score}/{innings.wickets} ({innings.overs}.{innings.balls})
+              </div>
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {selectedInnings && (
+        <InningsScorecard match={match} innings={selectedInnings} />
+      )}
+
+      <div className="grid grid-cols-2 gap-2">
+        <button
+          onClick={handleRematch}
+          className="rounded-xl border px-4 py-3 text-sm font-medium"
+        >
+          Rematch
+        </button>
+        <button
+          onClick={handleEndMatch}
+          className="rounded-xl border bg-slate-900 px-4 py-3 text-sm font-medium text-white"
+        >
+          End match
+        </button>
+      </div>
+    </div>
+  )
+}
+
+function InningsScorecard({
+  match,
+  innings,
+}: {
+  match: NonNullable<ReturnType<typeof useMatchStore.getState>["match"]>
+  innings: InningsRecord
+}) {
+  const scorecard = getInningsScorecard(match, innings)
+  const bowlingTeamName = innings.battingTeam === "A" ? match.teamB : match.teamA
+
+  return (
+    <div className="space-y-4">
+      <div className="rounded-2xl border p-4">
+        <div className="mb-3 text-sm font-semibold">Batting</div>
+        <div className="space-y-2">
+          {scorecard.batting.map((entry) => (
+            <div
+              key={entry.player.id}
+              className="flex items-start justify-between gap-3 border-b pb-2 last:border-b-0 last:pb-0"
+            >
+              <div className="min-w-0">
+                <div className="truncate font-medium">{entry.player.name}</div>
+                <div className="text-xs text-slate-500">{entry.dismissal}</div>
+              </div>
+              <div className="shrink-0 text-right text-sm">
+                <div className="font-semibold">
+                  {entry.runs} ({entry.balls})
+                </div>
+                <div className="text-xs text-slate-500">
+                  4s {entry.fours} | 6s {entry.sixes}
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <div className="rounded-2xl border p-4">
+        <div className="mb-3 text-sm font-semibold">Bowling - {bowlingTeamName}</div>
+        <div className="space-y-2">
+          {scorecard.bowling.map((entry) => (
+            <div
+              key={entry.player.id}
+              className="flex items-center justify-between border-b pb-2 last:border-b-0 last:pb-0"
+            >
+              <div className="font-medium">{entry.player.name}</div>
+              <div className="text-right text-sm">
+                <div className="font-semibold">
+                  {Math.floor(entry.balls / 6)}.{entry.balls % 6}({entry.runs}) / {entry.wickets}
+                </div>
+              </div>
+            </div>
+          ))}
+          {scorecard.bowling.length === 0 && (
+            <div className="text-sm text-slate-500">No bowling figures yet.</div>
+          )}
+        </div>
+      </div>
+    </div>
+  )
+}
+
+function getInningsLabel(
+  match: NonNullable<ReturnType<typeof useMatchStore.getState>["match"]>,
+  innings: InningsRecord
+) {
+  const teamName = innings.battingTeam === "A" ? match.teamA : match.teamB
+  return `${teamName} ${innings.inningsNumber}`
+}

@@ -1,15 +1,18 @@
 "use client"
 
 import { useEffect, useState } from "react"
-import { BallEvent, Player } from "@/lib/types"
+import { useRouter } from "next/navigation"
+import { BallEvent, Player, WicketType } from "@/lib/types"
 import { useMatchStore } from "@/store/matchStore"
 import {
   BALLS_PER_OVER,
   getTotalRunsForBall,
   isLegalDelivery,
+  wicketCountsForBowler,
 } from "@/lib/match-engine"
 
 export default function LiveMatch() {
+  const router = useRouter()
   const {
     match,
     history,
@@ -25,10 +28,26 @@ export default function LiveMatch() {
   const [nextInningsStrikerId, setNextInningsStrikerId] = useState("")
   const [nextInningsNonStrikerId, setNextInningsNonStrikerId] = useState("")
   const [nextInningsBowlerId, setNextInningsBowlerId] = useState("")
+  const [showWicketDialog, setShowWicketDialog] = useState(false)
+  const [selectedWicketType, setSelectedWicketType] =
+    useState<WicketType>("bowled")
+  const [dismissedBatterId, setDismissedBatterId] = useState("")
+  const [fielderId, setFielderId] = useState("")
 
   useEffect(() => {
     hydrateMatch()
   }, [hydrateMatch])
+
+  useEffect(() => {
+    if (
+      hydrated &&
+      match &&
+      match.currentInnings === 2 &&
+      match.status === "completed"
+    ) {
+      router.push("/match/summary")
+    }
+  }, [hydrated, match, router])
 
   if (!hydrated) {
     return <div className="p-3">Loading match...</div>
@@ -81,6 +100,11 @@ export default function LiveMatch() {
       match.noBallExtra
     ),
   }))
+  const canScoreBall =
+    !inningsComplete &&
+    !inningsBreak &&
+    !waitingForNextBatter &&
+    !waitingForNextBowler
   const chaseInfo = getChaseInfo(match)
   const nextInningsBattingTeam = match.battingTeam === "A" ? "B" : "A"
   const nextInningsBatters =
@@ -106,8 +130,52 @@ export default function LiveMatch() {
     addBall({ runs: 0, extraType: "no-ball" })
   }
 
-  const addWicket = () => {
-    addBall({ runs: 0, isWicket: true })
+  const openWicketDialog = () => {
+    setSelectedWicketType("bowled")
+    setDismissedBatterId(match.striker.id)
+    setFielderId("")
+    setShowWicketDialog(true)
+  }
+
+  const closeWicketDialog = () => {
+    setShowWicketDialog(false)
+    setSelectedWicketType("bowled")
+    setDismissedBatterId("")
+    setFielderId("")
+  }
+
+  const handleWicketTypeChange = (wicketType: WicketType) => {
+    setSelectedWicketType(wicketType)
+
+    if (!wicketAllowsDismissedBatterSelection(wicketType)) {
+      setDismissedBatterId(match.striker.id)
+    }
+
+    if (!wicketNeedsFielder(wicketType)) {
+      setFielderId("")
+    }
+  }
+
+  const confirmWicket = () => {
+    if (wicketNeedsFielder(selectedWicketType) && !fielderId) {
+      return
+    }
+
+    const finalDismissedPlayerId = wicketAllowsDismissedBatterSelection(
+      selectedWicketType
+    )
+      ? dismissedBatterId || match.striker.id
+      : match.striker.id
+
+    addBall({
+      runs: 0,
+      isWicket: true,
+      wicketType: selectedWicketType,
+      dismissedPlayerId: finalDismissedPlayerId,
+      fielderId: wicketNeedsFielder(selectedWicketType) ? fielderId : undefined,
+    })
+
+    closeWicketDialog()
   }
 
   const handleStartNextInnings = () => {
@@ -155,6 +223,12 @@ export default function LiveMatch() {
             {inningsComplete ? chaseInfo.resultText : chaseInfo.summaryText}
           </div>
         )}
+        <button
+          onClick={() => router.push("/match/summary")}
+          className="mt-3 rounded-xl border px-3 py-2 text-xs font-medium"
+        >
+          View scorecard
+        </button>
       </div>
 
       <div className="rounded border p-2 text-sm">
@@ -199,10 +273,7 @@ export default function LiveMatch() {
             key={r}
             onClick={() => addRun(r)}
             disabled={
-              inningsComplete ||
-              inningsBreak ||
-              waitingForNextBatter ||
-              waitingForNextBowler
+              !canScoreBall
             }
             className="border p-2 font-medium disabled:opacity-50"
           >
@@ -215,10 +286,7 @@ export default function LiveMatch() {
         <button
           onClick={addWide}
           disabled={
-            inningsComplete ||
-            inningsBreak ||
-            waitingForNextBatter ||
-            waitingForNextBowler
+            !canScoreBall
           }
           className="border p-2 text-xs disabled:opacity-50"
         >
@@ -228,10 +296,7 @@ export default function LiveMatch() {
         <button
           onClick={addNoBall}
           disabled={
-            inningsComplete ||
-            inningsBreak ||
-            waitingForNextBatter ||
-            waitingForNextBowler
+            !canScoreBall
           }
           className="border p-2 text-xs disabled:opacity-50"
         >
@@ -239,13 +304,8 @@ export default function LiveMatch() {
         </button>
 
         <button
-          onClick={addWicket}
-          disabled={
-            inningsComplete ||
-            inningsBreak ||
-            waitingForNextBatter ||
-            waitingForNextBowler
-          }
+          onClick={openWicketDialog}
+          disabled={!canScoreBall}
           className="border p-2 text-xs text-red-600 disabled:opacity-50"
         >
           Wicket
@@ -319,6 +379,97 @@ export default function LiveMatch() {
                 </button>
               </div>
             )}
+          </div>
+        </div>
+      )}
+
+      {showWicketDialog && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-3">
+          <div className="w-full max-w-lg rounded-2xl bg-white p-4 shadow-xl">
+            <div className="text-base font-semibold">Record wicket</div>
+            <div className="mt-1 text-sm text-gray-600">
+              Choose the dismissal type and add fielding details when needed.
+            </div>
+
+            <div className="mt-4">
+              <div className="mb-2 text-sm font-medium">Wicket type</div>
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                {WICKET_TYPE_OPTIONS.map((option) => (
+                  <button
+                    key={option.value}
+                    onClick={() => handleWicketTypeChange(option.value)}
+                    className={`rounded-xl border px-3 py-2 text-sm ${
+                      selectedWicketType === option.value
+                        ? "border-red-600 bg-red-600 text-white"
+                        : "border-slate-300 bg-white"
+                    }`}
+                  >
+                    {option.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {wicketAllowsDismissedBatterSelection(selectedWicketType) && (
+              <div className="mt-4">
+                <div className="mb-2 text-sm font-medium">Batsman out</div>
+                <div className="flex flex-wrap gap-2">
+                  {[match.striker, match.nonStriker].map((player) => (
+                    <button
+                      key={player.id}
+                      onClick={() => setDismissedBatterId(player.id)}
+                      className={`rounded-xl border px-3 py-2 text-sm ${
+                        (dismissedBatterId || match.striker.id) === player.id
+                          ? "border-red-600 bg-red-600 text-white"
+                          : "border-slate-300 bg-white"
+                      }`}
+                    >
+                      {player.name}
+                      {player.id === match.striker.id ? " *" : ""}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {wicketNeedsFielder(selectedWicketType) && (
+              <div className="mt-4">
+                <div className="mb-2 text-sm font-medium">
+                  {getFielderPrompt(selectedWicketType)}
+                </div>
+                <div className="grid max-h-56 gap-2 overflow-y-auto">
+                  {bowlingTeamPlayers.map((player) => (
+                    <button
+                      key={player.id}
+                      onClick={() => setFielderId(player.id)}
+                      className={`rounded-xl border px-3 py-2 text-left text-sm ${
+                        fielderId === player.id
+                          ? "border-blue-600 bg-blue-600 text-white"
+                          : "border-slate-300 bg-white"
+                      }`}
+                    >
+                      {player.name}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            <div className="mt-5 flex gap-2">
+              <button
+                onClick={closeWicketDialog}
+                className="flex-1 rounded-xl border border-slate-300 px-4 py-3 text-sm font-medium"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={confirmWicket}
+                disabled={wicketNeedsFielder(selectedWicketType) && !fielderId}
+                className="flex-1 rounded-xl border bg-slate-900 px-4 py-3 text-sm font-medium text-white disabled:opacity-50"
+              >
+                Confirm wicket
+              </button>
+            </div>
           </div>
         </div>
       )}
@@ -451,8 +602,42 @@ export default function LiveMatch() {
   )
 }
 
+const WICKET_TYPE_OPTIONS: { value: WicketType; label: string }[] = [
+  { value: "bowled", label: "Bowled" },
+  { value: "lbw", label: "LBW" },
+  { value: "caught", label: "Caught" },
+  { value: "stumping", label: "Stumping" },
+  { value: "run_out", label: "Run out" },
+  { value: "hit_wicket", label: "Hit wicket" },
+  { value: "retired_out", label: "Retired out" },
+]
+
 function getTeamLabel(match: { teamA: string; teamB: string }, team: "A" | "B") {
   return team === "A" ? match.teamA : match.teamB
+}
+
+function wicketNeedsFielder(wicketType: WicketType) {
+  return (
+    wicketType === "caught" ||
+    wicketType === "stumping" ||
+    wicketType === "run_out"
+  )
+}
+
+function wicketAllowsDismissedBatterSelection(wicketType: WicketType) {
+  return wicketType === "run_out" || wicketType === "retired_out"
+}
+
+function getFielderPrompt(wicketType: WicketType) {
+  if (wicketType === "caught") {
+    return "Caught by"
+  }
+
+  if (wicketType === "stumping") {
+    return "Stumping by"
+  }
+
+  return "Run out by"
 }
 
 function getChaseInfo(match: {
@@ -624,7 +809,7 @@ function getCurrentBowlerStats(
       legalBalls += 1
     }
 
-    if (event.isWicket) {
+    if (event.isWicket && wicketCountsForBowler(event.wicketType)) {
       wickets += 1
     }
   }
@@ -662,7 +847,6 @@ function formatBallForOver(
 
   return String(event.runs)
 }
-
 function getExtraLabel(
   event: BallEvent,
   wideExtra: boolean,
