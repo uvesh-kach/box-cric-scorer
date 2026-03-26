@@ -1,22 +1,43 @@
-import { MatchState, BallEvent } from "./types"
+import { BallEvent, MatchState } from "@/lib/types"
 
-export function applyBall(state: MatchState, ball: BallEvent): MatchState {
-  let newState = { ...state }
+export function applyBall(state: MatchState, ball: BallEvent) {
+  const newState = { ...state }
+  const scoredBall: BallEvent = {
+    ...ball,
+    facedById: state.striker.id,
+  }
+
+  let isLegalBall = true
+
+  // extras
+  if (scoredBall.extraType === "wide") {
+    if (newState.wideExtra) {
+      newState.score += 1
+    }
+    isLegalBall = false
+  }
+
+  if (scoredBall.extraType === "no-ball") {
+    if (newState.noBallExtra) {
+      newState.score += 1
+    }
+    isLegalBall = false
+  }
 
   // runs
-  newState.score += ball.runs
+  newState.score += scoredBall.runs
 
   // wicket
-  if (ball.isWicket) {
+  if (scoredBall.isWicket) {
     newState.wickets += 1
   }
 
-  // ball count (ignore wide/no-ball)
-  if (!ball.extraType) {
+  // ball count
+  if (isLegalBall) {
     newState.balls += 1
   }
 
-  // over logic
+  // over complete
   if (newState.balls === 6) {
     newState.overs += 1
     newState.balls = 0
@@ -28,15 +49,15 @@ export function applyBall(state: MatchState, ball: BallEvent): MatchState {
     ]
   }
 
-  // strike rotate on odd runs
-  if (ball.runs % 2 === 1) {
+  // rotate strike
+  if (scoredBall.runs % 2 === 1) {
     ;[newState.striker, newState.nonStriker] = [
       newState.nonStriker,
       newState.striker,
     ]
   }
 
-  newState.events.push(ball)
+  newState.events = [...newState.events, scoredBall]
 
   return newState
 }

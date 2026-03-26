@@ -4,7 +4,7 @@ import { useCreateMatchStore } from "@/store/createMatchStore"
 import { useMatchStore } from "@/store/matchStore"
 import { useRouter } from "next/navigation"
 import { useState } from "react"
-import { MatchState } from "@/lib/types"
+import { MatchState, Player } from "@/lib/types"
 
 export default function StartMatch() {
   const router = useRouter()
@@ -12,9 +12,9 @@ export default function StartMatch() {
   const { setMatch } = useMatchStore()
 
   const [battingTeam, setBattingTeam] = useState<"A" | "B">("A")
-  const [striker, setStriker] = useState<any>(null)
-  const [nonStriker, setNonStriker] = useState<any>(null)
-  const [bowler, setBowler] = useState<any>(null)
+  const [striker, setStriker] = useState<Player | null>(null)
+  const [nonStriker, setNonStriker] = useState<Player | null>(null)
+  const [bowler, setBowler] = useState<Player | null>(null)
 
   const battingPlayers =
     battingTeam === "A" ? create.playersA : create.playersB
@@ -29,12 +29,16 @@ export default function StartMatch() {
       id: Date.now().toString(),
       teamA: create.teamA,
       teamB: create.teamB,
+      oversPerInnings: create.overs,
+      wideExtra: create.wideExtra,
+      noBallExtra: create.noBallExtra,
       playersA: create.playersA,
       playersB: create.playersB,
 
       striker,
       nonStriker,
       bowler,
+      battingOrder: [striker, nonStriker],
 
       score: 0,
       wickets: 0,

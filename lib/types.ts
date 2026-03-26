@@ -8,18 +8,23 @@ export type BallEvent = {
   isWicket?: boolean
   wicketType?: string
   extraType?: "wide" | "no-ball"
+  facedById?: string
 }
 
 export type MatchState = {
   id: string
   teamA: string
   teamB: string
+  oversPerInnings: number
+  wideExtra: boolean
+  noBallExtra: boolean
   playersA: Player[]
   playersB: Player[]
 
   striker: Player
   nonStriker: Player
   bowler: Player
+  battingOrder: Player[]
 
   score: number
   wickets: number
