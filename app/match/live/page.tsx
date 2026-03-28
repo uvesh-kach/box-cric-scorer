@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react"
 import { useRouter } from "next/navigation"
-import { BallEvent, Player, WicketType } from "@/lib/types"
+import { BallEvent, Player, WicketType, MatchState } from "@/lib/types"
 import { useMatchStore } from "@/store/matchStore"
 import {
   BALLS_PER_OVER,
@@ -10,6 +10,8 @@ import {
   isLegalDelivery,
   wicketCountsForBowler,
 } from "@/lib/match-engine"
+import { calculateSeriesStanding, getSeriesLeadText } from "@/lib/series"
+import { loadCompletedMatches } from "@/lib/storage"
 
 export default function LiveMatch() {
   const router = useRouter()
@@ -33,10 +35,20 @@ export default function LiveMatch() {
     useState<WicketType>("bowled")
   const [dismissedBatterId, setDismissedBatterId] = useState("")
   const [fielderId, setFielderId] = useState("")
+  const [seriesLeadText, setSeriesLeadText] = useState("")
 
   useEffect(() => {
     hydrateMatch()
   }, [hydrateMatch])
+
+  useEffect(() => {
+    if (!match) return
+
+    const completedMatches = loadCompletedMatches()
+    const standing = calculateSeriesStanding(match, completedMatches)
+    const leadText = getSeriesLeadText(standing)
+    setSeriesLeadText(leadText)
+  }, [match])
 
   useEffect(() => {
     if (
@@ -212,6 +224,11 @@ export default function LiveMatch() {
               <span className="h-2 w-2 rounded-full bg-emerald-500 "></span>
               Live
             </div>
+            {seriesLeadText && (
+              <div className="mt-2 text-xs font-medium text-amber-700">
+                {seriesLeadText}
+              </div>
+            )}
           </div>
           <div className="rounded-2xl border border-slate-200 bg-slate-50 px-5 py-2 text-right">
             <div className="text-[11px] uppercase tracking-[0.18em] text-slate-400">
@@ -221,7 +238,7 @@ export default function LiveMatch() {
           </div>
         </div>
 
-        <div className="mt-4 text-4xl font-bold tracking-tight">{scoreText}</div>
+        <div className="mt-2 text-4xl font-bold tracking-tight">{scoreText}</div>
         {(inningsComplete || inningsBreak) && (
           <div className="mt-2 text-xs text-gray-500">
             {inningsComplete

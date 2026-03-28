@@ -28,3 +28,7 @@ export function loadCompletedMatches(): MatchState[] {
   const data = localStorage.getItem(COMPLETED_KEY)
   return data ? JSON.parse(data) : []
 }
+
+export function loadCompletedMatchById(matchId: string): MatchState | undefined {
+  return loadCompletedMatches().find((match) => match.id === matchId)
+}

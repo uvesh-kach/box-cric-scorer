@@ -240,20 +240,21 @@ function describeDismissal(
   playerMap: Map<string, Player>
 ) {
   const fielderName = event.fielderId ? playerMap.get(event.fielderId)?.name : undefined
+  const bowlerName = event.bowledById ? playerMap.get(event.bowledById)?.name : "bowler"
 
   switch (event.wicketType) {
     case "bowled":
-      return "b bowler"
+      return `b ${bowlerName}`
     case "lbw":
-      return "lbw b bowler"
+      return `lbw b ${bowlerName}`
     case "caught":
-      return fielderName ? `c ${fielderName} b bowler` : "c b bowler"
+      return fielderName ? `c ${fielderName} b ${bowlerName}` : `c b ${bowlerName}`
     case "stumping":
-      return fielderName ? `st ${fielderName} b bowler` : "st b bowler"
+      return fielderName ? `st ${fielderName} b ${bowlerName}` : `st b ${bowlerName}`
     case "run_out":
       return fielderName ? `run out (${fielderName})` : "run out"
     case "hit_wicket":
-      return "hit wicket b bowler"
+      return `hit wicket b ${bowlerName}`
     case "retired_out":
       return "retired out"
     default:

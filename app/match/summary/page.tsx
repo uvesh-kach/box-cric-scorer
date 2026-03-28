@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react"
 import { useRouter } from "next/navigation"
 import { useMatchStore } from "@/store/matchStore"
 import { useCreateMatchStore } from "@/store/createMatchStore"
-import { clearMatch, saveCompletedMatch } from "@/lib/storage"
+import { clearMatch, saveCompletedMatch, loadCompletedMatches } from "@/lib/storage"
 import {
   getInningsRecords,
   getInningsScorecard,
@@ -50,6 +50,20 @@ export default function MatchSummaryPage() {
     clearMatch()
     useMatchStore.setState({ match: null, history: [] })
     router.push("/dashboard")
+  }
+
+  const handleEndSeries = () => {
+    saveCompletedMatch(match)
+    clearMatch()
+    useMatchStore.setState({ match: null, history: [] })
+    router.push(`/series/${match.seriesId}/summary`)
+  }
+
+  // Check if this is part of a series (more than 1 match with same seriesId)
+  const isSeriesMatch = () => {
+    const completedMatches = loadCompletedMatches()
+    const seriesMatches = completedMatches.filter(m => m.seriesId === match.seriesId)
+    return seriesMatches.length >= 1 // At least one previous match exists
   }
 
   const handleRematch = () => {
@@ -133,12 +147,21 @@ export default function MatchSummaryPage() {
             Rematch
           </button>
         )}
-        <button
-          onClick={handleEndMatch}
-          className="rounded-xl border bg-slate-900 px-4 py-3 text-sm font-medium text-white"
-        >
-          End match
-        </button>
+        {match.status === "completed" && isSeriesMatch() ? (
+          <button
+            onClick={handleEndSeries}
+            className="rounded-xl border bg-slate-900 px-4 py-3 text-sm font-medium text-white"
+          >
+            End Series
+          </button>
+        ) : (
+          <button
+            onClick={handleEndMatch}
+            className="rounded-xl border bg-slate-900 px-4 py-3 text-sm font-medium text-white"
+          >
+            End match
+          </button>
+        )}
       </div>
     </div>
   )
