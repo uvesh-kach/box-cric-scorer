@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react"
 import { useParams, useRouter } from "next/navigation"
+import { Target, CircleDot, Zap } from "lucide-react"
 import { loadCompletedMatches } from "@/lib/storage"
 import { getMatchResultSummary, getInningsRecords } from "@/lib/match-summary"
 import { calculateSeriesStanding, getSeriesLeadText } from "@/lib/series"
@@ -187,7 +188,10 @@ function StatsTab({ matches }: { matches: MatchState[] }) {
     <div className="space-y-6">
       {/* Most Runs */}
       <div className="rounded-2xl border bg-white/90 p-4 shadow-sm backdrop-blur">
-        <div className="mb-3 text-sm font-semibold">Most Runs</div>
+        <div className="mb-3 flex items-center gap-2 text-sm font-semibold">
+          <Target className="size-4 text-amber-600" />
+          Most Runs
+        </div>
         <div className="space-y-2">
           {stats.mostRuns.length > 0 && (
             <div className="grid grid-cols-[minmax(0,1.5fr)_3rem_3rem_4rem] gap-2 rounded-xl bg-slate-50 px-3 py-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-500">
@@ -218,10 +222,13 @@ function StatsTab({ matches }: { matches: MatchState[] }) {
 
       {/* Most Wickets */}
       <div className="rounded-2xl border bg-white/90 p-4 shadow-sm backdrop-blur">
-        <div className="mb-3 text-sm font-semibold">Most Wickets</div>
+        <div className="mb-3 flex items-center gap-2 text-sm font-semibold">
+          <CircleDot className="size-4 text-blue-600" />
+          Most Wickets
+        </div>
         <div className="space-y-2">
           {stats.mostWickets.length > 0 && (
-            <div className="grid grid-cols-[minmax(0,1fr)_3rem_3rem_3rem_4rem] gap-2 rounded-xl bg-slate-50 px-3 py-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-500">
+            <div className="grid grid-cols-[minmax(0,1fr)_3rem_3rem_4rem] gap-2 rounded-xl bg-slate-50 px-3 py-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-500">
               <div>Bowler</div>
               <div className="text-right">O</div>
               <div className="text-right">W</div>
@@ -231,7 +238,7 @@ function StatsTab({ matches }: { matches: MatchState[] }) {
           {stats.mostWickets.map((entry) => (
             <div
               key={entry.player.id}
-              className="grid grid-cols-[minmax(0,1fr)_3rem_3rem_3rem_4rem] gap-2 rounded-xl border px-3 py-3 text-sm"
+              className="grid grid-cols-[minmax(0,1fr)_3rem_3rem_4rem] gap-2 rounded-xl border px-3 py-3 text-sm"
             >
               <div className="truncate font-medium">{entry.player.name}</div>
               <div className="text-right font-semibold">{formatOvers(entry.balls)}</div>
@@ -249,7 +256,10 @@ function StatsTab({ matches }: { matches: MatchState[] }) {
 
       {/* Most 6s */}
       <div className="rounded-2xl border bg-white/90 p-4 shadow-sm backdrop-blur">
-        <div className="mb-3 text-sm font-semibold">Most 6s</div>
+        <div className="mb-3 flex items-center gap-2 text-sm font-semibold">
+          <Zap className="size-4 text-green-600" />
+          Most 6s
+        </div>
         <div className="space-y-2">
           {stats.mostSixes.length > 0 && (
             <div className="grid grid-cols-[minmax(0,1.5fr)_3rem_3rem_3rem] gap-2 rounded-xl bg-slate-50 px-3 py-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-500">
