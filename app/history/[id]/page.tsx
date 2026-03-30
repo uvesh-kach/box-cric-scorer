@@ -4,7 +4,8 @@ import { useEffect, useState } from "react"
 import { useParams, useRouter } from "next/navigation"
 import Link from "next/link"
 import { MatchState, InningsRecord } from "@/lib/types"
-import { getInningsRecords, getInningsScorecard, getMatchResultSummary } from "@/lib/match-summary"
+import { Trophy } from "lucide-react"
+import { getInningsRecords, getInningsScorecard, getMatchResultSummary, calculatePlayerOfTheMatch } from "@/lib/match-summary"
 import { loadCompletedMatchById } from "@/lib/storage"
 
 export default function HistoryMatchDetailPage() {
@@ -53,6 +54,7 @@ export default function HistoryMatchDetailPage() {
   }
 
   const summary = getMatchResultSummary(match)
+  const ptm = match.status === "completed" ? calculatePlayerOfTheMatch(match) : null
   const inningsRecords = getInningsRecords(match)
   const resolvedActiveInnings = activeInnings ?? inningsRecords[inningsRecords.length - 1]?.inningsNumber ?? 1
   const selectedInnings = inningsRecords.find((entry) => entry.inningsNumber === resolvedActiveInnings) ?? inningsRecords[0]
@@ -78,6 +80,23 @@ export default function HistoryMatchDetailPage() {
       <div className="rounded-2xl border p-4">
         <div className="text-lg font-semibold">{summary.headline}</div>
         {summary.detail && <div className="mt-1 text-slate-500">{summary.detail}</div>}
+
+        {ptm && (
+          <div className="mt-4 flex items-center justify-between rounded-xl border border-amber-200 bg-amber-50 p-4">
+            <div>
+              <div className="mb-1 flex items-center gap-1 text-[11px] font-bold uppercase tracking-[0.18em] text-amber-600">
+                <Trophy className="h-3.5 w-3.5" /> Player of the Match
+              </div>
+              <div className="text-lg font-bold text-amber-900">{ptm.player.name}</div>
+              <div className="mt-0.5 text-xs font-medium text-amber-700/80">
+                {ptm.points} pts ({ptm.runs} Runs, {ptm.wickets} Wickets, {ptm.catches} Fielding)
+              </div>
+            </div>
+            <div className="flex h-12 w-12 items-center justify-center rounded-full bg-amber-200/50 text-amber-700 shadow-sm border border-amber-100">
+              <Trophy className="h-6 w-6" />
+            </div>
+          </div>
+        )}
       </div>
 
       <div className="grid grid-cols-2 gap-2">
@@ -85,9 +104,8 @@ export default function HistoryMatchDetailPage() {
           <button
             key={innings.inningsNumber}
             onClick={() => setActiveInnings(innings.inningsNumber)}
-            className={`rounded-xl border px-3 py-2 text-left text-sm font-medium ${
-              resolvedActiveInnings === innings.inningsNumber ? "bg-slate-900 text-white" : ""
-            }`}
+            className={`rounded-xl border px-3 py-2 text-left text-sm font-medium ${resolvedActiveInnings === innings.inningsNumber ? "bg-slate-900 text-white" : ""
+              }`}
           >
             {innings.battingTeam === "A" ? match.teamA : match.teamB} {innings.inningsNumber}
           </button>

@@ -261,3 +261,71 @@ function describeDismissal(
       return "out"
   }
 }
+
+export function calculatePlayerOfTheMatch(match: MatchState) {
+  const inningsRecords = getInningsRecords(match)
+  const playersMap = new Map<string, Player>(
+    [...match.playersA, ...match.playersB].map((p) => [p.id, p])
+  )
+  
+  const playerPoints = new Map<string, {
+    player: Player
+    runs: number
+    wickets: number
+    catches: number
+    points: number
+  }>()
+
+  playersMap.forEach((player, id) => {
+    playerPoints.set(id, { player, runs: 0, wickets: 0, catches: 0, points: 0 })
+  })
+
+  inningsRecords.forEach((innings) => {
+    innings.events.forEach((event) => {
+      // Batting points
+      if (event.facedById) {
+        const stat = playerPoints.get(event.facedById)
+        if (stat) {
+          stat.runs += event.runs
+          stat.points += event.runs
+          
+          if (event.runs === 4) stat.points += 1
+          if (event.runs === 6) stat.points += 2
+        }
+      }
+
+      // Bowling points
+      if (event.bowledById) {
+        const stat = playerPoints.get(event.bowledById)
+        if (stat) {
+          if (getTotalRunsForBall(event, match) === 0 && !event.extraType) {
+            stat.points += 1
+          }
+           
+          if (event.isWicket && event.wicketType && wicketCountsForBowler(event.wicketType)) {
+            stat.wickets += 1
+            stat.points += 20
+          }
+        }
+      }
+
+      // Fielding points
+      if (event.isWicket && event.fielderId) {
+        const stat = playerPoints.get(event.fielderId)
+        if (stat) {
+          stat.catches += 1
+          stat.points += 10
+        }
+      }
+    })
+  })
+
+  const statsArray = Array.from(playerPoints.values())
+  if (statsArray.length === 0) return null
+
+  statsArray.sort((a, b) => b.points - a.points)
+  
+  if (statsArray[0].points === 0) return null
+
+  return statsArray[0]
+}
