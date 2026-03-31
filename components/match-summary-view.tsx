@@ -53,29 +53,48 @@ export default function MatchSummaryView({
           {headerAction && <div>{headerAction}</div>}
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <div>
-            <div className="text-2xl font-bold">{summary.headline}</div>
-            {summary.detail && (
-              <div className="mt-1 text-sm text-slate-500">{summary.detail}</div>
-            )}
-          </div>
-
-          {ptm && (
-            <div className="flex shrink-0 items-center gap-3 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2">
-              <div className="text-right">
-                <div className="text-[10px] font-bold uppercase tracking-[0.18em] text-amber-600">Player of the Match</div>
-                <div className="text-sm font-bold leading-tight text-amber-900">{ptm.player.name}</div>
-                <div className="text-[10px] font-medium text-amber-700/80">
-                  {ptm.runs}R {ptm.wickets}W {ptm.catches}C
-                </div>
-              </div>
-              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-amber-100 bg-amber-200/50 text-amber-700 shadow-sm">
-                <Trophy className="h-4 w-4" />
-              </div>
-            </div>
+        <div className="mt-2">
+          <div className="text-2xl font-bold">{summary.headline}</div>
+          {summary.detail && (
+            <div className="mt-0.5 text-sm text-slate-500">{summary.detail}</div>
           )}
         </div>
+
+        {ptm && (
+          <div className="mt-3 flex items-center gap-3 rounded-xl bg-gradient-to-r from-amber-50 via-yellow-50 to-amber-50 border border-amber-200 px-3 py-2.5">
+            {/* Trophy icon */}
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-amber-400/20 border border-amber-300 text-amber-600 shadow-sm">
+              <Trophy className="h-4 w-4" />
+            </div>
+
+            {/* Name + stats */}
+            <div className="min-w-0 flex-1">
+              <div className="text-[9px] font-bold uppercase tracking-[0.2em] text-amber-500 leading-none mb-0.5">
+                Player of the Match
+              </div>
+              <div className="text-sm font-bold text-amber-950 truncate leading-tight">
+                {ptm.player.name}
+              </div>
+              <div className="mt-0.5 flex flex-wrap gap-x-2 gap-y-0.5">
+                {ptm.runs > 0 && (
+                  <span className="text-[11px] font-semibold text-amber-700">
+                    {ptm.runs}<span className="font-normal opacity-70">R</span>
+                  </span>
+                )}
+                {ptm.wickets > 0 && (
+                  <span className="text-[11px] font-semibold text-amber-700">
+                    {ptm.wickets}<span className="font-normal opacity-70">W</span>
+                  </span>
+                )}
+                {ptm.catches > 0 && (
+                  <span className="text-[11px] font-semibold text-amber-700">
+                    {ptm.catches}<span className="font-normal opacity-70">C</span>
+                  </span>
+                )}
+              </div>
+            </div>
+          </div>
+        )}
 
         {bannerActions && (
           <div className="mt-3 flex gap-2">
