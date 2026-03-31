@@ -8,12 +8,22 @@ type Store = {
   match: MatchState | null
   history: MatchState[]
   hydrated: boolean
+  /** Snapshot saved just before a new batsman was confirmed — used for reselect. Cleared on next ball. */
+  reselectBatterSnapshot: MatchState | null
+  /** Snapshot saved just before a new bowler was confirmed — used for reselect. Cleared on next ball. */
+  reselectBowlerSnapshot: MatchState | null
   hydrateMatch: () => void
   setMatch: (m: MatchState) => void
   addBall: (ball: BallEvent) => void
   undoLastBall: () => void
   selectNextBatter: (player: Player) => void
+  /** Reverts the match to the state before the last batter was selected (re-opens batsman picker). */
+  reselectBatter: () => void
   selectNextBowler: (player: Player) => void
+  /** Reverts the match to the state before the last bowler was selected (re-opens bowler picker). */
+  reselectBowler: () => void
+  /** Swaps striker and non-striker without recording a ball. */
+  swapStrike: () => void
   startNextInnings: (setup: {
     striker: Player
     nonStriker: Player
@@ -27,6 +37,8 @@ export const useMatchStore = create<Store>((set, get) => ({
   match: null,
   history: [],
   hydrated: false,
+  reselectBatterSnapshot: null,
+  reselectBowlerSnapshot: null,
 
   hydrateMatch: () => {
     if (get().hydrated || typeof window === "undefined") {
@@ -88,6 +100,9 @@ export const useMatchStore = create<Store>((set, get) => ({
     set((state) => ({
       match: syncedUpdated,
       history: [...state.history, current],
+      // Clear both reselect snapshots once a ball is bowled
+      reselectBatterSnapshot: null,
+      reselectBowlerSnapshot: null,
     }))
     saveMatch(syncedUpdated)
   },
@@ -123,8 +138,20 @@ export const useMatchStore = create<Store>((set, get) => ({
       pendingBatterSlot: null,
     }
 
-    set({ match: updated, history: [] })
+    // Save snapshot before confirming so user can reselect if needed
+    set({ match: updated, history: [], reselectBatterSnapshot: current })
     saveMatch(updated)
+  },
+
+  reselectBatter: () => {
+    const { reselectBatterSnapshot } = get()
+    if (!reselectBatterSnapshot) {
+      return
+    }
+
+    // Restore the pre-selection state (pendingBatterSlot will be set, re-opening the dialog)
+    set({ match: reselectBatterSnapshot, history: [], reselectBatterSnapshot: null })
+    saveMatch(reselectBatterSnapshot)
   },
 
   selectNextBowler: (player) => {
@@ -139,7 +166,36 @@ export const useMatchStore = create<Store>((set, get) => ({
       pendingBowlerChange: false,
     }
 
-    set({ match: updated, history: [] })
+    // Save snapshot before confirming so user can reselect if needed
+    set({ match: updated, history: [], reselectBowlerSnapshot: current })
+    saveMatch(updated)
+  },
+
+  reselectBowler: () => {
+    const { reselectBowlerSnapshot } = get()
+    if (!reselectBowlerSnapshot) {
+      return
+    }
+
+    // Restore the pre-selection state (pendingBowlerChange: true), re-opening the bowler picker
+    set({ match: reselectBowlerSnapshot, history: [], reselectBowlerSnapshot: null })
+    saveMatch(reselectBowlerSnapshot)
+  },
+
+  swapStrike: () => {
+    const current = get().match
+    if (!current || current.status !== "live") {
+      return
+    }
+
+    const updated: MatchState = {
+      ...current,
+      striker: current.nonStriker,
+      nonStriker: current.striker,
+      battingOrder: [current.nonStriker, current.striker],
+    }
+
+    set({ match: updated })
     saveMatch(updated)
   },
 
