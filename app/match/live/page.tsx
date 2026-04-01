@@ -339,29 +339,25 @@ export default function LiveMatch() {
             <button
               key={r}
               onClick={() => addRun(r)}
-              disabled={
-                !canScoreBall
-              }
+              disabled={!canScoreBall}
               className="rounded-2xl border bg-white/90 p-3 text-base font-semibold shadow-sm backdrop-blur disabled:opacity-50"
             >
               {r}
             </button>
           ))}
           <button
-            onClick={swapStrike}
+            onClick={openWicketDialog}
             disabled={!canScoreBall}
-            className="col-span-2 rounded-2xl border border-violet-200 bg-violet-50 p-3 text-sm font-medium text-violet-800 shadow-sm backdrop-blur disabled:opacity-50"
+            className="col-span-2 rounded-2xl border border-red-200 bg-red-50 p-3 text-sm font-medium text-red-600 shadow-sm backdrop-blur disabled:opacity-50"
           >
-            ⇌ Strike change
+            Wicket
           </button>
         </div>
 
         <div className="grid grid-cols-3 gap-2">
           <button
             onClick={addWide}
-            disabled={
-              !canScoreBall
-            }
+            disabled={!canScoreBall}
             className="rounded-2xl border bg-white/90 p-3 text-xs font-medium shadow-sm backdrop-blur disabled:opacity-50"
           >
             Wide
@@ -369,20 +365,18 @@ export default function LiveMatch() {
 
           <button
             onClick={addNoBall}
-            disabled={
-              !canScoreBall
-            }
+            disabled={!canScoreBall}
             className="rounded-2xl border bg-white/90 p-3 text-xs font-medium shadow-sm backdrop-blur disabled:opacity-50"
           >
             No Ball
           </button>
 
           <button
-            onClick={openWicketDialog}
+            onClick={swapStrike}
             disabled={!canScoreBall}
-            className="rounded-2xl border bg-white/90 p-3 text-xs font-medium text-red-600 shadow-sm backdrop-blur disabled:opacity-50"
+            className="rounded-2xl border border-violet-200 bg-violet-50 p-3 text-xs font-medium text-violet-800 shadow-sm backdrop-blur disabled:opacity-50"
           >
-            Wicket
+            ⇌ Strike
           </button>
         </div>
 
@@ -536,12 +530,12 @@ export default function LiveMatch() {
                 <div className="mb-2 text-sm font-medium">
                   {getFielderPrompt(selectedWicketType)}
                 </div>
-                <div className="grid max-h-56 gap-2 overflow-y-auto">
+                <div className="flex flex-wrap gap-2 max-h-56 overflow-y-auto">
                   {bowlingTeamPlayers.map((player) => (
                     <button
                       key={player.id}
                       onClick={() => setFielderId(player.id)}
-                      className={`rounded-xl border px-3 py-2 text-left text-sm ${fielderId === player.id
+                      className={`rounded-xl border px-3 py-2 text-sm ${fielderId === player.id
                         ? "border-blue-600 bg-blue-600 text-white"
                         : "border-slate-300 bg-white"
                         }`}
