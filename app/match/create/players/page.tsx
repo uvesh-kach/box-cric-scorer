@@ -105,7 +105,7 @@ export default function PlayerSelect() {
         <section className="rounded-[28px] border border-amber-200 bg-white/90 p-4 shadow-sm backdrop-blur">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
             <div className="space-y-2">
-              <Button asChild variant="outline" size="sm" className="rounded-xl">
+              <Button asChild variant="outline" size="sm" className="rounded-xl mr-2">
                 <Link href="/match/create">
                   <ArrowLeft className="size-4" />
                   Match
@@ -121,16 +121,13 @@ export default function PlayerSelect() {
                 <h1 className="text-2xl font-semibold tracking-tight text-slate-950">
                   Build both teams quickly
                 </h1>
-                <p className="mt-1 text-sm text-slate-600">
-                  Add by name, then tap `A` or `B`. One tap moves a player across teams.
-                </p>
               </div>
             </div>
 
             <div className="grid grid-cols-2 gap-2 text-sm">
               <div className="rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3">
                 <div className="truncate font-semibold text-emerald-900">
-                  {teamA || "Team A"}
+                  {teamA + " (A)" || "Team A"}
                 </div>
                 <div className="mt-1 text-2xl font-semibold text-emerald-700">
                   {teamAPlayers.length}
@@ -138,7 +135,7 @@ export default function PlayerSelect() {
               </div>
               <div className="rounded-2xl border border-blue-200 bg-blue-50 px-4 py-3">
                 <div className="truncate font-semibold text-blue-900">
-                  {teamB || "Team B"}
+                  {teamB + " (B)" || "Team B"}
                 </div>
                 <div className="mt-1 text-2xl font-semibold text-blue-700">
                   {teamBPlayers.length}

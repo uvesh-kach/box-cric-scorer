@@ -8,12 +8,26 @@ type Store = {
   match: MatchState | null
   history: MatchState[]
   hydrated: boolean
+  /** Snapshot saved just before a new batsman was confirmed — used for reselect. Cleared on next ball. */
+  reselectBatterSnapshot: MatchState | null
+  /** Snapshot saved just before a new bowler was confirmed — used for reselect. Cleared on next ball. */
+  reselectBowlerSnapshot: MatchState | null
+  /** Snapshot saved just before a wicket ball — lets user fully revert the wicket after batter selection. Cleared on next ball. */
+  undoWicketSnapshot: MatchState | null
   hydrateMatch: () => void
   setMatch: (m: MatchState) => void
   addBall: (ball: BallEvent) => void
   undoLastBall: () => void
   selectNextBatter: (player: Player) => void
+  /** Reverts the match to the state before the last batter was selected (re-opens batsman picker). */
+  reselectBatter: () => void
   selectNextBowler: (player: Player) => void
+  /** Reverts the match to the state before the last bowler was selected (re-opens bowler picker). */
+  reselectBowler: () => void
+  /** Fully reverts the last wicket (score, dismissed player, events) when no ball has been bowled after it. */
+  undoWicket: () => void
+  /** Swaps striker and non-striker without recording a ball. */
+  swapStrike: () => void
   startNextInnings: (setup: {
     striker: Player
     nonStriker: Player
@@ -27,6 +41,9 @@ export const useMatchStore = create<Store>((set, get) => ({
   match: null,
   history: [],
   hydrated: false,
+  reselectBatterSnapshot: null,
+  reselectBowlerSnapshot: null,
+  undoWicketSnapshot: null,
 
   hydrateMatch: () => {
     if (get().hydrated || typeof window === "undefined") {
@@ -88,6 +105,12 @@ export const useMatchStore = create<Store>((set, get) => ({
     set((state) => ({
       match: syncedUpdated,
       history: [...state.history, current],
+      // If this ball is a wicket, snapshot the pre-wicket state so it can be fully undone
+      // even after the new batter has been selected.
+      undoWicketSnapshot: ball.isWicket ? current : null,
+      // Clear reselect snapshots on every new ball
+      reselectBatterSnapshot: null,
+      reselectBowlerSnapshot: null,
     }))
     saveMatch(syncedUpdated)
   },
@@ -103,6 +126,8 @@ export const useMatchStore = create<Store>((set, get) => ({
     set({
       match: previous,
       history: history.slice(0, -1),
+      // If we're undoing back past a wicket, make sure the snapshot is also cleared
+      undoWicketSnapshot: null,
     })
     saveMatch(previous)
   },
@@ -123,8 +148,22 @@ export const useMatchStore = create<Store>((set, get) => ({
       pendingBatterSlot: null,
     }
 
-    set({ match: updated, history: [] })
+    // Save snapshot before confirming so user can reselect if needed.
+    // Deliberately keep undoWicketSnapshot — it was set when the wicket ball was bowled
+    // and should survive batter selection so undoWicket() can still work.
+    set({ match: updated, history: [], reselectBatterSnapshot: current })
     saveMatch(updated)
+  },
+
+  reselectBatter: () => {
+    const { reselectBatterSnapshot } = get()
+    if (!reselectBatterSnapshot) {
+      return
+    }
+
+    // Restore the pre-selection state (pendingBatterSlot will be set, re-opening the dialog)
+    set({ match: reselectBatterSnapshot, history: [], reselectBatterSnapshot: null })
+    saveMatch(reselectBatterSnapshot)
   },
 
   selectNextBowler: (player) => {
@@ -139,7 +178,54 @@ export const useMatchStore = create<Store>((set, get) => ({
       pendingBowlerChange: false,
     }
 
-    set({ match: updated, history: [] })
+    // Save snapshot before confirming so user can reselect if needed
+    set({ match: updated, history: [], reselectBowlerSnapshot: current })
+    saveMatch(updated)
+  },
+
+  reselectBowler: () => {
+    const { reselectBowlerSnapshot } = get()
+    if (!reselectBowlerSnapshot) {
+      return
+    }
+
+    // Restore the pre-selection state (pendingBowlerChange: true), re-opening the bowler picker
+    set({ match: reselectBowlerSnapshot, history: [], reselectBowlerSnapshot: null })
+    saveMatch(reselectBowlerSnapshot)
+  },
+
+  undoWicket: () => {
+    const { undoWicketSnapshot } = get()
+    if (!undoWicketSnapshot) {
+      return
+    }
+
+    // Restore the complete pre-wicket state: score, dismissed player list, striker/nonStriker,
+    // events array — everything is rolled back as if the wicket never happened.
+    set({
+      match: undoWicketSnapshot,
+      history: [],
+      undoWicketSnapshot: null,
+      reselectBatterSnapshot: null,
+      reselectBowlerSnapshot: null,
+    })
+    saveMatch(undoWicketSnapshot)
+  },
+
+  swapStrike: () => {
+    const current = get().match
+    if (!current || current.status !== "live") {
+      return
+    }
+
+    const updated: MatchState = {
+      ...current,
+      striker: current.nonStriker,
+      nonStriker: current.striker,
+      battingOrder: [current.nonStriker, current.striker],
+    }
+
+    set({ match: updated })
     saveMatch(updated)
   },
 

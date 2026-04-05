@@ -23,7 +23,14 @@ export default function LiveMatch() {
     addBall,
     undoLastBall,
     selectNextBatter,
+    reselectBatter,
+    reselectBatterSnapshot,
     selectNextBowler,
+    reselectBowler,
+    reselectBowlerSnapshot,
+    undoWicket,
+    undoWicketSnapshot,
+    swapStrike,
     startNextInnings,
     closeCurrentInnings,
   } = useMatchStore()
@@ -129,6 +136,10 @@ export default function LiveMatch() {
     nextInningsBowlerId &&
     nextInningsStrikerId !== nextInningsNonStrikerId
   const canUndoBall = history.length > 0
+  const canReselectBatter = Boolean(reselectBatterSnapshot) && !waitingForNextBatter
+  const canReselectBowler = Boolean(reselectBowlerSnapshot) && !waitingForNextBowler && !waitingForNextBatter
+  // Show only after batter is selected (otherwise undoLastBall already handles it)
+  const canUndoWicket = Boolean(undoWicketSnapshot) && !waitingForNextBatter && history.length === 0
 
   const addRun = (runs: number) => {
     addBall({ runs })
@@ -211,175 +222,234 @@ export default function LiveMatch() {
     setNextInningsBowlerId("")
   }
 
+  const completedOversForCrr = match.overs + match.balls / 6
+  const crr = completedOversForCrr > 0 ? (match.score / completedOversForCrr).toFixed(2) : "0.00"
+
+  let rrr: string | null = null
+  if (match.currentInnings === 2 && match.target !== null) {
+    const remainingRuns = Math.max(match.target - match.score, 0)
+    const remainingBalls = Math.max(match.oversPerInnings * 6 - (match.overs * 6 + match.balls), 0)
+    const remainingOvers = remainingBalls / 6
+    if (remainingOvers > 0) {
+      rrr = (remainingRuns / remainingOvers).toFixed(2)
+    } else {
+      rrr = remainingRuns > 0 ? "∞" : "0.00"
+    }
+  }
+
   return (
     <div className="min-h-screen bg-[radial-gradient(circle_at_top,#fde68a,transparent_26%),linear-gradient(180deg,#fff7ed_0%,#ffffff_45%,#f8fafc_100%)] px-2 py-3 pb-24">
       <div className="mx-auto max-w-3xl space-y-3">
-      <div className="rounded-3xl border border-amber-200 bg-white/90 p-4 shadow-sm backdrop-blur">
-        <div className="flex items-start justify-between gap-3">
-          <div>
-            <div className="text-lg font-semibold">
-              {match.teamA} vs {match.teamB}
-            </div>
-            <div className="mt-1 inline-flex items-center gap-2 text-xs animate-pulse uppercase tracking-[0.18em] text-emerald-600">
-              <span className="h-2 w-2 rounded-full bg-emerald-500 "></span>
-              Live
-            </div>
-            {seriesLeadText && (
-              <div className="mt-2 text-xs font-medium text-amber-700">
-                {seriesLeadText}
-              </div>
-            )}
-          </div>
-          <div className="rounded-2xl border border-slate-200 bg-slate-50 px-5 py-2 text-right">
-            <div className="text-[11px] uppercase tracking-[0.18em] text-slate-400">
-              Overs
-            </div>
-            <div className="text-sm font-semibold text-slate-900">{overText}</div>
-          </div>
-        </div>
-
-        <div className="mt-2 text-4xl font-bold tracking-tight">{scoreText}</div>
-        {(inningsComplete || inningsBreak) && (
-          <div className="mt-2 text-xs text-gray-500">
-            {inningsComplete
-              ? match.currentInnings === 2 && chaseInfo
-                ? chaseInfo.resultText
-                : "Innings complete"
-              : `Innings break. Target: ${match.target}`}
-          </div>
-        )}
-        {chaseInfo && (
-          <div className="mt-1 text-xs text-gray-500">
-            {inningsComplete ? chaseInfo.resultText : chaseInfo.summaryText}
-          </div>
-        )}
-      </div>
-
-      <div className="rounded-3xl border bg-white/90 p-3 text-sm shadow-sm backdrop-blur">
-        <div className="flex items-start gap-3">
-          <div className="min-w-0 flex-1 space-y-1">
-            {battingRows.map((player) => {
-              const isStriker = player.id === match.striker.id
-              const stats = batterStats[player.id] ?? { runs: 0, balls: 0 }
-
-              return (
-                <div
-                  key={player.id}
-                  className={`flex items-baseline justify-between ${
-                    isStriker ? "font-bold" : "font-medium"
-                  }`}
-                  style={{width: "6.5rem"}}
-                >
-                  <span className="truncate">
-                    {player.name}
-                    {isStriker ? " *" : ""}
-                  </span>
-                  <span className="shrink-0 text-xs sm:text-sm">
-                    {stats.runs} ({stats.balls})
-                  </span>
+        <div className="rounded-3xl border border-amber-200 bg-white/90 p-4 shadow-sm backdrop-blur">
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <div className="flex items-center gap-3">
+                <div className="text-lg font-semibold">
+                  {match.teamA} vs {match.teamB}
                 </div>
-              )
-            })}
-          </div>
-
-          <div className="ml-auto flex shrink-0 flex-col justify-between gap-1 rounded-2xl">
-            <span className="text-[11px] uppercase tracking-[0.18em] text-slate-400">
-              Bowler
-            </span>
-            <div className="flex gap-3 items-center">
-            <span className="font-semibold text-slate-900">{match.bowler.name}</span>
-            <span className="font-semibold text-slate-900">
-              {formatBowlerFigures(bowlerStats)}
-            </span>
+                <div className="mt-1 inline-flex items-center gap-2 text-xs animate-pulse uppercase tracking-[0.18em] text-emerald-600">
+                  <span className="h-2 w-2 rounded-full bg-emerald-500 "></span>
+                  Live
+                </div>
+              </div>
+              <div className="mt-2 text-4xl font-bold tracking-tight">{scoreText}</div>
+              {seriesLeadText && (
+                <div className="mt-2 text-xs font-medium text-amber-700">
+                  {seriesLeadText}
+                </div>
+              )}
+            </div>
+            <div className="rounded-2xl border border-slate-200 bg-slate-50 px-5 py-2 text-right">
+              <div className="text-[11px] uppercase tracking-[0.18em] text-slate-400">
+                Overs
+              </div>
+              <div className="text-sm font-semibold text-slate-900">{overText}</div>
             </div>
           </div>
-        </div>
-      </div>
 
-      <div className="grid grid-cols-4 gap-2">
-        {[0, 1, 2, 3, 4, 6].map((r) => (
-          <button
-            key={r}
-            onClick={() => addRun(r)}
-            disabled={
-              !canScoreBall
-            }
-            className="rounded-2xl border bg-white/90 p-3 text-base font-semibold shadow-sm backdrop-blur disabled:opacity-50"
-          >
-            {r}
-          </button>
-        ))}
-      </div>
+          
 
-      <div className="grid grid-cols-3 gap-2">
-        <button
-          onClick={addWide}
-          disabled={
-            !canScoreBall
-          }
-          className="rounded-2xl border bg-white/90 p-3 text-xs font-medium shadow-sm backdrop-blur disabled:opacity-50"
-        >
-          Wide
-        </button>
+          {!inningsClosed && (
+            <div className="mt-2 flex gap-4 text-xs font-semibold text-slate-500 uppercase tracking-wide">
+              <div>
+                CRR: <span className="text-slate-900">{crr}</span>
+              </div>
+              {rrr !== null && (
+                <div>
+                  RRR: <span className="text-slate-900">{rrr}</span>
+                </div>
+              )}
+            </div>
+          )}
 
-        <button
-          onClick={addNoBall}
-          disabled={
-            !canScoreBall
-          }
-          className="rounded-2xl border bg-white/90 p-3 text-xs font-medium shadow-sm backdrop-blur disabled:opacity-50"
-        >
-          No Ball
-        </button>
-
-        <button
-          onClick={openWicketDialog}
-          disabled={!canScoreBall}
-          className="rounded-2xl border bg-white/90 p-3 text-xs font-medium text-red-600 shadow-sm backdrop-blur disabled:opacity-50"
-        >
-          Wicket
-        </button>
-      </div>
-
-      <div className="rounded-3xl border bg-white/90 p-3 text-xs shadow-sm backdrop-blur">
-        <div className="mb-1 font-medium">
-          {inningsClosed
-            ? `Last Over (${displayedOverNumber})`
-            : `This Over (${displayedOverNumber})`}
-        </div>
-        <div className="flex gap-2 flex-wrap">
-          {overBallSlots.map((event, index) =>
-            event ? (
-              <span
-                key={index}
-                className={getBallBadgeClass(event, match.wideExtra, match.noBallExtra)}
-              >
-                {formatBallForOver(event, match.wideExtra, match.noBallExtra)}
-              </span>
-            ) : (
-              <span key={index} className={getEmptyBallBadgeClass()}>
-                &nbsp;
-              </span>
-            )
+          {(inningsComplete || inningsBreak) && (
+            <div className="mt-2 text-xs text-slate-500">
+              {inningsComplete
+                ? match.currentInnings === 2 && chaseInfo
+                  ? chaseInfo.resultText
+                  : "Innings complete"
+                : `Innings break. Target: ${match.target}`}
+            </div>
+          )}
+          {chaseInfo && (
+            <div className="mt-1 text-xs text-slate-500">
+              {inningsComplete ? chaseInfo.resultText : chaseInfo.summaryText}
+            </div>
           )}
         </div>
-      </div>
 
-      <div className="grid grid-cols-2 gap-2">
-        <button
-          onClick={undoLastBall}
-          disabled={!canUndoBall}
-          className="w-full rounded-2xl border bg-white/90 px-4 py-3 text-sm font-medium shadow-sm backdrop-blur disabled:opacity-50"
-        >
-          Undo last ball
-        </button>
-        <button
-          onClick={() => router.push("/match/summary")}
-          className="w-full rounded-2xl border bg-slate-900 px-4 py-3 text-sm font-medium text-white shadow-sm"
-        >
-          View scorecard
-        </button>
-      </div>
+        <div className="rounded-3xl border bg-white/90 p-3 text-sm shadow-sm backdrop-blur">
+          <div className="flex items-start gap-3">
+            <div className="min-w-0 flex-1 space-y-1">
+              {battingRows.map((player) => {
+                const isStriker = player.id === match.striker.id
+                const stats = batterStats[player.id] ?? { runs: 0, balls: 0 }
+
+                return (
+                  <div
+                    key={player.id}
+                    className={`flex items-baseline justify-between ${isStriker ? "font-bold" : "font-medium"
+                      }`}
+                    style={{ width: "6.5rem" }}
+                  >
+                    <span className="truncate">
+                      {player.name}
+                      {isStriker ? " *" : ""}
+                    </span>
+                    <span className="shrink-0 text-xs sm:text-sm">
+                      {stats.runs} ({stats.balls})
+                    </span>
+                  </div>
+                )
+              })}
+            </div>
+
+            <div className="ml-auto flex shrink-0 flex-col justify-between gap-1 rounded-2xl">
+              <span className="text-[11px] uppercase tracking-[0.18em] text-slate-400">
+                Bowler
+              </span>
+              <div className="flex gap-3 items-center">
+                <span className="font-semibold text-slate-900">{match.bowler.name}</span>
+                <span className="font-semibold text-slate-900">
+                  {formatBowlerFigures(bowlerStats)}
+                </span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-4 gap-2">
+          {[0, 1, 2, 3, 4, 6].map((r) => (
+            <button
+              key={r}
+              onClick={() => addRun(r)}
+              disabled={!canScoreBall}
+              className="rounded-2xl border bg-white/90 p-3 text-base font-semibold shadow-sm backdrop-blur disabled:opacity-50"
+            >
+              {r}
+            </button>
+          ))}
+          <button
+            onClick={openWicketDialog}
+            disabled={!canScoreBall}
+            className="col-span-2 rounded-2xl border border-red-200 bg-red-50 p-3 text-sm font-medium text-red-600 shadow-sm backdrop-blur disabled:opacity-50"
+          >
+            Wicket
+          </button>
+        </div>
+
+        <div className="grid grid-cols-3 gap-2">
+          <button
+            onClick={addWide}
+            disabled={!canScoreBall}
+            className="rounded-2xl border bg-white/90 p-3 text-xs font-medium shadow-sm backdrop-blur disabled:opacity-50"
+          >
+            Wide
+          </button>
+
+          <button
+            onClick={addNoBall}
+            disabled={!canScoreBall}
+            className="rounded-2xl border bg-white/90 p-3 text-xs font-medium shadow-sm backdrop-blur disabled:opacity-50"
+          >
+            No Ball
+          </button>
+
+          <button
+            onClick={swapStrike}
+            disabled={!canScoreBall}
+            className="rounded-2xl border border-violet-200 bg-violet-50 p-3 text-xs font-medium text-violet-800 shadow-sm backdrop-blur disabled:opacity-50"
+          >
+            ⇌ Strike
+          </button>
+        </div>
+
+        <div className="rounded-3xl border bg-white/90 p-3 text-xs shadow-sm backdrop-blur">
+          <div className="mb-1 font-medium">
+            {inningsClosed
+              ? `Last Over (${displayedOverNumber})`
+              : `This Over (${displayedOverNumber})`}
+          </div>
+          <div className="flex gap-2 flex-wrap">
+            {overBallSlots.map((event, index) =>
+              event ? (
+                <span
+                  key={index}
+                  className={getBallBadgeClass(event, match.wideExtra, match.noBallExtra)}
+                >
+                  {formatBallForOver(event, match.wideExtra, match.noBallExtra)}
+                </span>
+              ) : (
+                <span key={index} className={getEmptyBallBadgeClass()}>
+                  &nbsp;
+                </span>
+              )
+            )}
+          </div>
+        </div>
+
+        <div className="grid grid-cols-2 gap-2">
+          <button
+            onClick={undoLastBall}
+            disabled={!canUndoBall}
+            className="w-full rounded-2xl border bg-white/90 px-4 py-3 text-sm font-medium shadow-sm backdrop-blur disabled:opacity-50"
+          >
+            Undo last ball
+          </button>
+          <button
+            onClick={() => router.push("/match/summary")}
+            className="w-full rounded-2xl border bg-slate-900 px-4 py-3 text-sm font-medium text-white shadow-sm"
+          >
+            View scorecard
+          </button>
+        </div>
+
+        {canReselectBatter && (
+          <button
+            onClick={reselectBatter}
+            className="w-full rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm font-medium text-amber-800 shadow-sm backdrop-blur"
+          >
+            ↩ Reselect batsman
+          </button>
+        )}
+
+        {canReselectBowler && (
+          <button
+            onClick={reselectBowler}
+            className="w-full rounded-2xl border border-blue-300 bg-blue-50 px-4 py-3 text-sm font-medium text-blue-800 shadow-sm backdrop-blur"
+          >
+            ↩ Reselect bowler
+          </button>
+        )}
+
+        {canUndoWicket && (
+          <button
+            onClick={undoWicket}
+            className="w-full rounded-2xl border border-red-300 bg-red-50 px-4 py-3 text-sm font-medium text-red-700 shadow-sm backdrop-blur"
+          >
+            ↩ Undo wicket
+          </button>
+        )}
       </div>
 
       {waitingForNextBatter && (
@@ -436,11 +506,10 @@ export default function LiveMatch() {
                   <button
                     key={option.value}
                     onClick={() => handleWicketTypeChange(option.value)}
-                    className={`rounded-xl border px-3 py-2 text-sm ${
-                      selectedWicketType === option.value
-                        ? "border-red-600 bg-red-600 text-white"
-                        : "border-slate-300 bg-white"
-                    }`}
+                    className={`rounded-xl border px-3 py-2 text-sm ${selectedWicketType === option.value
+                      ? "border-red-600 bg-red-600 text-white"
+                      : "border-slate-300 bg-white"
+                      }`}
                   >
                     {option.label}
                   </button>
@@ -456,11 +525,10 @@ export default function LiveMatch() {
                     <button
                       key={player.id}
                       onClick={() => setDismissedBatterId(player.id)}
-                      className={`rounded-xl border px-3 py-2 text-sm ${
-                        (dismissedBatterId || match.striker.id) === player.id
-                          ? "border-red-600 bg-red-600 text-white"
-                          : "border-slate-300 bg-white"
-                      }`}
+                      className={`rounded-xl border px-3 py-2 text-sm ${(dismissedBatterId || match.striker.id) === player.id
+                        ? "border-red-600 bg-red-600 text-white"
+                        : "border-slate-300 bg-white"
+                        }`}
                     >
                       {player.name}
                       {player.id === match.striker.id ? " *" : ""}
@@ -475,16 +543,15 @@ export default function LiveMatch() {
                 <div className="mb-2 text-sm font-medium">
                   {getFielderPrompt(selectedWicketType)}
                 </div>
-                <div className="grid max-h-56 gap-2 overflow-y-auto">
+                <div className="flex flex-wrap gap-2 max-h-56 overflow-y-auto">
                   {bowlingTeamPlayers.map((player) => (
                     <button
                       key={player.id}
                       onClick={() => setFielderId(player.id)}
-                      className={`rounded-xl border px-3 py-2 text-left text-sm ${
-                        fielderId === player.id
-                          ? "border-blue-600 bg-blue-600 text-white"
-                          : "border-slate-300 bg-white"
-                      }`}
+                      className={`rounded-xl border px-3 py-2 text-sm ${fielderId === player.id
+                        ? "border-blue-600 bg-blue-600 text-white"
+                        : "border-slate-300 bg-white"
+                        }`}
                     >
                       {player.name}
                     </button>
@@ -536,11 +603,10 @@ export default function LiveMatch() {
                     key={player.id}
                     onClick={() => selectNextBowler(player)}
                     disabled={isCurrentBowler}
-                    className={`grid grid-cols-[minmax(0,1fr)_3rem_3rem_3rem_4rem] gap-2 rounded-xl border px-3 py-3 text-left text-sm ${
-                      isCurrentBowler
-                        ? "cursor-not-allowed border-slate-200 bg-slate-100 text-slate-400"
-                        : "border-blue-200 bg-blue-50 text-slate-900"
-                    }`}
+                    className={`grid grid-cols-[minmax(0,1fr)_3rem_3rem_3rem_4rem] gap-2 rounded-xl border px-3 py-3 text-left text-sm ${isCurrentBowler
+                      ? "cursor-not-allowed border-slate-200 bg-slate-100 text-slate-400"
+                      : "border-blue-200 bg-blue-50 text-slate-900"
+                      }`}
                   >
                     <div className="min-w-0">
                       <div className="truncate font-medium">{player.name}</div>
@@ -584,11 +650,10 @@ export default function LiveMatch() {
                     <button
                       key={player.id}
                       onClick={() => setNextInningsStrikerId(player.id)}
-                      className={`rounded-xl border px-3 py-2 text-sm ${
-                        nextInningsStrikerId === player.id
-                          ? "border-green-600 bg-green-600 text-white"
-                          : "border-slate-300 bg-white"
-                      }`}
+                      className={`rounded-xl border px-3 py-2 text-sm ${nextInningsStrikerId === player.id
+                        ? "border-green-600 bg-green-600 text-white"
+                        : "border-slate-300 bg-white"
+                        }`}
                     >
                       {player.name}
                     </button>
@@ -605,11 +670,10 @@ export default function LiveMatch() {
                       <button
                         key={player.id}
                         onClick={() => setNextInningsNonStrikerId(player.id)}
-                        className={`rounded-xl border px-3 py-2 text-sm ${
-                          nextInningsNonStrikerId === player.id
-                            ? "border-green-600 bg-green-600 text-white"
-                            : "border-slate-300 bg-white"
-                        }`}
+                        className={`rounded-xl border px-3 py-2 text-sm ${nextInningsNonStrikerId === player.id
+                          ? "border-green-600 bg-green-600 text-white"
+                          : "border-slate-300 bg-white"
+                          }`}
                       >
                         {player.name}
                       </button>
@@ -624,11 +688,10 @@ export default function LiveMatch() {
                     <button
                       key={player.id}
                       onClick={() => setNextInningsBowlerId(player.id)}
-                      className={`rounded-xl border px-3 py-2 text-sm ${
-                        nextInningsBowlerId === player.id
-                          ? "border-blue-600 bg-blue-600 text-white"
-                          : "border-slate-300 bg-white"
-                      }`}
+                      className={`rounded-xl border px-3 py-2 text-sm ${nextInningsBowlerId === player.id
+                        ? "border-blue-600 bg-blue-600 text-white"
+                        : "border-slate-300 bg-white"
+                        }`}
                     >
                       {player.name}
                     </button>

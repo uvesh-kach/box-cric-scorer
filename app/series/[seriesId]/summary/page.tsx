@@ -22,45 +22,69 @@ export default function SeriesSummaryPage() {
   const seriesId = params.seriesId as string
   const [activeTab, setActiveTab] = useState<Tab>("matches")
   const [seriesMatches, setSeriesMatches] = useState<MatchState[]>([])
+  const [isLoading, setIsLoading] = useState(true)
 
   useEffect(() => {
     const completedMatches = loadCompletedMatches()
     const matches = completedMatches.filter((m) => m.seriesId === seriesId)
     setSeriesMatches(matches)
+    setIsLoading(false)
   }, [seriesId])
 
   const standing = useMemo(() => {
-    if (seriesMatches.length === 0) {
-      return null
-    }
+    if (seriesMatches.length === 0) return null
     return calculateSeriesStanding(seriesMatches[0], seriesMatches)
   }, [seriesMatches])
 
   const seriesResult = useMemo(() => {
     if (!standing) return ""
-
     const { teamA, teamB, teamAWins, teamBWins } = standing
-
-    if (teamAWins > teamBWins) {
-      return `${teamA} won the series ${teamAWins}-${teamBWins}`
-    }
-
-    if (teamBWins > teamAWins) {
-      return `${teamB} won the series ${teamBWins}-${teamAWins}`
-    }
-
+    if (teamAWins > teamBWins) return `${teamA} won the series ${teamAWins}-${teamBWins}`
+    if (teamBWins > teamAWins) return `${teamB} won the series ${teamBWins}-${teamAWins}`
     return `Series tied ${teamAWins}-${teamBWins}`
   }, [standing])
 
+  // ── Loading skeleton ───────────────────────────────────────────────────────
+  if (isLoading) {
+    return (
+      <div className="min-h-screen bg-[radial-gradient(circle_at_top,#fde68a,transparent_26%),linear-gradient(180deg,#fff7ed_0%,#ffffff_45%,#f8fafc_100%)] px-3 py-4">
+        <div className="mx-auto max-w-3xl space-y-4">
+          {/* Header skeleton */}
+          <div className="rounded-[28px] border border-amber-200 bg-white/90 p-4 shadow-sm backdrop-blur animate-pulse">
+            <div className="h-5 w-32 rounded-full bg-amber-100" />
+            <div className="mt-3 h-5 w-48 rounded-lg bg-slate-100" />
+            <div className="mt-2 h-7 w-64 rounded-lg bg-slate-200" />
+            <div className="mt-2 h-4 w-24 rounded-lg bg-slate-100" />
+          </div>
+          {/* Tab skeleton */}
+          <div className="grid grid-cols-2 gap-2">
+            <div className="h-11 rounded-xl bg-slate-200 animate-pulse" />
+            <div className="h-11 rounded-xl bg-white border animate-pulse" />
+          </div>
+          {/* Card skeletons */}
+          {[1, 2].map((i) => (
+            <div key={i} className="rounded-2xl border bg-white/90 p-4 shadow-sm animate-pulse">
+              <div className="flex items-center justify-between mb-3">
+                <div className="h-4 w-16 rounded-lg bg-slate-100" />
+                <div className="h-4 w-12 rounded-lg bg-slate-100" />
+              </div>
+              <div className="h-5 w-40 rounded-lg bg-slate-200" />
+              <div className="mt-1 h-4 w-32 rounded-lg bg-slate-100" />
+            </div>
+          ))}
+        </div>
+      </div>
+    )
+  }
+
+  // ── Empty state (data loaded but genuinely not found) ──────────────────────
   if (seriesMatches.length === 0) {
     return (
       <div className="min-h-screen bg-[radial-gradient(circle_at_top,#fde68a,transparent_26%),linear-gradient(180deg,#fff7ed_0%,#ffffff_45%,#f8fafc_100%)] px-3 py-4">
         <div className="mx-auto max-w-3xl">
           <div className="rounded-2xl border p-4">
             <div className="text-lg font-semibold">No series found</div>
-            <p className="mt-2 text-sm text-slate-500">
-              No matches found for this series.
-            </p>
+            <p className="mt-2 text-sm text-slate-500">No matches found for this series.</p>
             <button
               onClick={() => router.push("/dashboard")}
               className="mt-4 rounded-xl border bg-slate-900 px-4 py-2 text-sm font-medium text-white"
