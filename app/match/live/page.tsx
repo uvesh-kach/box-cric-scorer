@@ -28,6 +28,8 @@ export default function LiveMatch() {
     selectNextBowler,
     reselectBowler,
     reselectBowlerSnapshot,
+    undoWicket,
+    undoWicketSnapshot,
     swapStrike,
     startNextInnings,
     closeCurrentInnings,
@@ -136,6 +138,8 @@ export default function LiveMatch() {
   const canUndoBall = history.length > 0
   const canReselectBatter = Boolean(reselectBatterSnapshot) && !waitingForNextBatter
   const canReselectBowler = Boolean(reselectBowlerSnapshot) && !waitingForNextBowler && !waitingForNextBatter
+  // Show only after batter is selected (otherwise undoLastBall already handles it)
+  const canUndoWicket = Boolean(undoWicketSnapshot) && !waitingForNextBatter && history.length === 0
 
   const addRun = (runs: number) => {
     addBall({ runs })
@@ -435,6 +439,15 @@ export default function LiveMatch() {
             className="w-full rounded-2xl border border-blue-300 bg-blue-50 px-4 py-3 text-sm font-medium text-blue-800 shadow-sm backdrop-blur"
           >
             ↩ Reselect bowler
+          </button>
+        )}
+
+        {canUndoWicket && (
+          <button
+            onClick={undoWicket}
+            className="w-full rounded-2xl border border-red-300 bg-red-50 px-4 py-3 text-sm font-medium text-red-700 shadow-sm backdrop-blur"
+          >
+            ↩ Undo wicket
           </button>
         )}
       </div>

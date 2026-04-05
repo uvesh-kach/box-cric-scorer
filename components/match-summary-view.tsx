@@ -69,28 +69,26 @@ export default function MatchSummaryView({
 
             {/* Name + stats */}
             <div className="min-w-0 flex-1">
-              <div className="text-[9px] font-bold uppercase tracking-[0.2em] text-amber-500 leading-none mb-0.5">
+              <div className="text-[10px] font-bold uppercase tracking-[0.2em] text-amber-500 leading-none mb-0.5">
                 Player of the Match
               </div>
-              <div className="text-sm font-bold text-amber-950 truncate leading-tight">
-                {ptm.player.name}
-              </div>
-              <div className="mt-0.5 flex flex-wrap gap-x-2 gap-y-0.5">
-                {ptm.runs > 0 && (
-                  <span className="text-[11px] font-semibold text-amber-700">
-                    {ptm.runs}<span className="font-normal opacity-70">R</span>
-                  </span>
-                )}
-                {ptm.wickets > 0 && (
-                  <span className="text-[11px] font-semibold text-amber-700">
-                    {ptm.wickets}<span className="font-normal opacity-70">W</span>
-                  </span>
-                )}
-                {ptm.catches > 0 && (
-                  <span className="text-[11px] font-semibold text-amber-700">
-                    {ptm.catches}<span className="font-normal opacity-70">C</span>
-                  </span>
-                )}
+              <div className="flex items-end  text-amber-950 gap-3">
+                <div className="font-bold truncate leading-tight">
+                  {ptm.player.name}
+                </div>
+                <div>|</div>
+                <div className="flex flex-wrap gap-x-2 gap-y-0.5 text-sm font-bold">
+                  {ptm.runs > 0 && (
+                    <span className="">
+                      {ptm.runs}<span className="font-normal opacity-70"> Runs</span>
+                    </span>
+                  )}
+                  {ptm.wickets > 0 && (
+                    <span className="">
+                      {ptm.wickets}<span className="font-normal opacity-70"> Wkts</span>
+                    </span>
+                  )}
+                </div>
               </div>
             </div>
           </div>
