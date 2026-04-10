@@ -116,12 +116,6 @@ export default function PlayerSelect() {
                 <Users className="size-3.5" />
                 Select Players
               </div>
-
-              <div>
-                <h1 className="text-2xl font-semibold tracking-tight text-slate-950">
-                  Build both teams quickly
-                </h1>
-              </div>
             </div>
 
             <div className="grid grid-cols-2 gap-2 text-sm">
