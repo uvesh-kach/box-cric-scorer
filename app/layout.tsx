@@ -18,6 +18,9 @@ const geistMono = Geist_Mono({
 export const metadata: Metadata = {
   title: "Box Cricket Scorer",
   description: "Score your box cricket matches with ease",
+  icons: {
+    icon: "/cricket.png",
+  },
 };
 
 export default function RootLayout({
