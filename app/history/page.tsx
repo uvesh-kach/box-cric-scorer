@@ -214,7 +214,7 @@ export default function HistoryPage() {
           <div className="rounded-[28px] border border-slate-200 bg-white/90 px-4 py-8 text-center shadow-sm backdrop-blur">
             <p className="text-sm text-slate-500">No completed matches yet.</p>
             <Link
-              href="/dashboard"
+              href="/"
               className="mt-4 inline-block rounded-2xl bg-slate-900 px-5 py-2.5 text-sm font-medium text-white"
             >
               Go to dashboard

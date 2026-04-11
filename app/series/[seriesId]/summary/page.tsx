@@ -86,7 +86,7 @@ export default function SeriesSummaryPage() {
             <div className="text-lg font-semibold">No series found</div>
             <p className="mt-2 text-sm text-slate-500">No matches found for this series.</p>
             <button
-              onClick={() => router.push("/dashboard")}
+              onClick={() => router.push("/")}
               className="mt-4 rounded-xl border bg-slate-900 px-4 py-2 text-sm font-medium text-white"
             >
               Go to Dashboard
@@ -150,7 +150,7 @@ export default function SeriesSummaryPage() {
       <div className="fixed inset-x-0 bottom-0 border-t border-slate-200 bg-white/95 px-3 py-3 backdrop-blur">
         <div className="mx-auto max-w-3xl">
           <button
-            onClick={() => router.push("/dashboard")}
+            onClick={() => router.push("/")}
             className="w-full rounded-xl border bg-slate-900 px-4 py-3 text-sm font-medium text-white"
           >
             Go to Dashboard
