@@ -106,7 +106,7 @@ export default function RematchPage() {
             <div className="text-base font-semibold">No match to rematch</div>
             <p className="mt-1 text-sm text-slate-500">No finished match available for rematch.</p>
             <button
-              onClick={() => router.push("/dashboard")}
+              onClick={() => router.push("/")}
               className="mt-4 rounded-2xl border bg-slate-900 px-4 py-2.5 text-sm font-medium text-white"
             >
               Go to Dashboard

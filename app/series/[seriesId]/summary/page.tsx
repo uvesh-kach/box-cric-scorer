@@ -86,7 +86,7 @@ export default function SeriesSummaryPage() {
             <div className="text-lg font-semibold">No series found</div>
             <p className="mt-2 text-sm text-slate-500">No matches found for this series.</p>
             <button
-              onClick={() => router.push("/dashboard")}
+              onClick={() => router.push("/")}
               className="mt-4 rounded-xl border bg-slate-900 px-4 py-2 text-sm font-medium text-white"
             >
               Go to Dashboard
@@ -112,9 +112,6 @@ export default function SeriesSummaryPage() {
           </div>
           <div className="mt-2 text-2xl font-bold text-slate-900">
             {seriesResult}
-          </div>
-          <div className="mt-1 text-sm text-slate-500">
-            {seriesMatches.length} {seriesMatches.length === 1 ? "match" : "matches"} played
           </div>
         </div>
 
@@ -153,7 +150,7 @@ export default function SeriesSummaryPage() {
       <div className="fixed inset-x-0 bottom-0 border-t border-slate-200 bg-white/95 px-3 py-3 backdrop-blur">
         <div className="mx-auto max-w-3xl">
           <button
-            onClick={() => router.push("/dashboard")}
+            onClick={() => router.push("/")}
             className="w-full rounded-xl border bg-slate-900 px-4 py-3 text-sm font-medium text-white"
           >
             Go to Dashboard
@@ -429,7 +426,14 @@ function calculateSeriesStats(matches: MatchState[]) {
     .slice(0, 5)
 
   const mostWickets = Array.from(bowlingStats.values())
-    .sort((a, b) => b.wickets - a.wickets)
+    .sort((a, b) => {
+      if (b.wickets !== a.wickets) {
+        return b.wickets - a.wickets
+      }
+      const econA = a.balls > 0 ? a.runs / a.balls : a.runs
+      const econB = b.balls > 0 ? b.runs / b.balls : b.runs
+      return econA - econB
+    })
     .slice(0, 5)
 
   const mostSixes = Array.from(battingStats.values())

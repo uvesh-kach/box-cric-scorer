@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect } from "react"
+import { useEffect, useState } from "react"
 import { useRouter } from "next/navigation"
 import { useMatchStore } from "@/store/matchStore"
 import { useCreateMatchStore } from "@/store/createMatchStore"
@@ -9,11 +9,20 @@ import MatchSummaryView from "@/components/match-summary-view"
 
 export default function MatchSummaryPage() {
   const router = useRouter()
+  const [isFinishing, setIsFinishing] = useState(false)
   const { match, hydrated, hydrateMatch } = useMatchStore()
   const preloadFromMatch = useCreateMatchStore((state) => state.preloadFromMatch)
   useEffect(() => {
     hydrateMatch()
   }, [hydrateMatch])
+
+  if (isFinishing) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-[radial-gradient(circle_at_top,#fde68a,transparent_26%),linear-gradient(180deg,#fff7ed_0%,#ffffff_45%,#f8fafc_100%)] p-4">
+        <div className="animate-pulse text-sm font-medium text-slate-500">Finishing...</div>
+      </div>
+    )
+  }
 
   if (!hydrated) {
     return <div className="p-4">Loading summary...</div>
@@ -24,13 +33,15 @@ export default function MatchSummaryPage() {
   }
 
   const handleEndMatch = () => {
+    setIsFinishing(true)
     saveCompletedMatch(match)
     clearMatch()
     useMatchStore.setState({ match: null, history: [] })
-    router.push("/dashboard")
+    router.push("/")
   }
 
   const handleEndSeries = () => {
+    setIsFinishing(true)
     saveCompletedMatch(match)
     clearMatch()
     useMatchStore.setState({ match: null, history: [] })

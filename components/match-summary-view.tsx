@@ -210,7 +210,7 @@ function InningsScorecard({ match, innings }: { match: MatchState; innings: Inni
 
 function getInningsLabel(match: MatchState, innings: InningsRecord) {
   const teamName = innings.battingTeam === "A" ? match.teamA : match.teamB
-  return `${teamName} ${innings.inningsNumber}`
+  return `${teamName}`
 }
 
 function formatOvers(balls: number) {
