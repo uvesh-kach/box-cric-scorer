@@ -52,8 +52,22 @@ function getSeriesResult(matches: MatchState[]): string {
 
 // ─── Sub-components ───────────────────────────────────────────────────────────
 
-function MatchCard({ match }: { match: MatchState }) {
+function getHistoryCardResultText(match: MatchState) {
   const summary = getMatchResultSummary(match)
+
+  if (!summary.detail) {
+    return summary.headline
+  }
+
+  if (/won$/i.test(summary.headline) && /^won by /i.test(summary.detail)) {
+    return `${summary.headline} ${summary.detail.replace(/^won /i, "").toLowerCase()}`
+  }
+
+  return `${summary.headline} ${summary.detail}`
+}
+
+function MatchCard({ match }: { match: MatchState }) {
+  const resultText = getHistoryCardResultText(match)
   return (
     <Link
       href={`/history/${match.id}`}
@@ -63,10 +77,7 @@ function MatchCard({ match }: { match: MatchState }) {
         <div className="truncate text-sm font-semibold text-slate-900">
           {match.teamA} vs {match.teamB}
         </div>
-        <div className="mt-0.5 text-sm font-medium text-slate-700">{summary.headline}</div>
-        {summary.detail && (
-          <div className="mt-0.5 text-xs text-slate-400">{summary.detail}</div>
-        )}
+        <div className="mt-1 text-[13px] leading-5 text-slate-500">{resultText}</div>
       </div>
       <div className="shrink-0 text-xs text-slate-400">{match.oversPerInnings}ov</div>
     </Link>
@@ -82,10 +93,11 @@ function SeriesGroup({ entry }: { entry: Extract<GroupedEntry, { kind: "series" 
   return (
     <div className="rounded-[28px] border border-amber-200 bg-white/90 shadow-sm backdrop-blur overflow-hidden">
       {/* Series header — tap to collapse */}
-      <button
-        onClick={() => setOpen((v) => !v)}
-        className="flex w-full items-center gap-3 px-4 py-3 text-left"
-      >
+      <div className="flex items-start gap-3 px-4 py-3">
+        <button
+          onClick={() => setOpen((v) => !v)}
+          className="flex min-w-0 flex-1 items-center gap-3 text-left"
+        >
         <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-amber-100 text-amber-700">
           <Trophy className="size-4" />
         </span>
@@ -97,29 +109,20 @@ function SeriesGroup({ entry }: { entry: Extract<GroupedEntry, { kind: "series" 
             {matches.length} {matches.length === 1 ? "match" : "matches"} · {seriesResult}
           </div>
         </div>
-        <div className="flex shrink-0 items-center gap-2">
-          {/* Win counters */}
-          {(() => {
-            const standing = calculateSeriesStanding(first, matches)
-            return (
-              <div className="flex items-center gap-1 text-xs font-semibold">
-                <span className="rounded-lg bg-emerald-100 px-2 py-0.5 text-emerald-800">
-                  {standing.teamAWins}
-                </span>
-                <span className="text-slate-400">–</span>
-                <span className="rounded-lg bg-blue-100 px-2 py-0.5 text-blue-800">
-                  {standing.teamBWins}
-                </span>
-              </div>
-            )
-          })()}
           {open ? (
-            <ChevronUp className="size-4 text-slate-400" />
+            <ChevronUp className="size-4 shrink-0 text-slate-400" />
           ) : (
-            <ChevronDown className="size-4 text-slate-400" />
+            <ChevronDown className="size-4 shrink-0 text-slate-400" />
           )}
-        </div>
-      </button>
+        </button>
+
+        <Link
+          href={`/series/${entry.seriesId}/summary`}
+          className="shrink-0 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-900 transition hover:bg-amber-100"
+        >
+          Series summary
+        </Link>
+      </div>
 
       {/* Match list */}
       {open && (
@@ -141,7 +144,7 @@ function SeriesGroup({ entry }: { entry: Extract<GroupedEntry, { kind: "series" 
 }
 
 function StandaloneCard({ match }: { match: MatchState }) {
-  const summary = getMatchResultSummary(match)
+  const resultText = getHistoryCardResultText(match)
   return (
     <Link
       href={`/history/${match.id}`}
@@ -155,10 +158,7 @@ function StandaloneCard({ match }: { match: MatchState }) {
           <div className="truncate text-sm font-semibold text-slate-900">
             {match.teamA} vs {match.teamB}
           </div>
-          <div className="mt-0.5 text-sm font-medium text-slate-700">{summary.headline}</div>
-          {summary.detail && (
-            <div className="mt-0.5 text-xs text-slate-400">{summary.detail}</div>
-          )}
+          <div className="mt-1 text-[13px] leading-5 text-slate-500">{resultText}</div>
         </div>
         <div className="shrink-0 text-xs text-slate-400">{match.oversPerInnings}ov</div>
       </div>
@@ -188,13 +188,6 @@ export default function HistoryPage() {
           <div className="inline-flex items-center gap-2 rounded-full border border-amber-300 bg-amber-100 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.22em] text-amber-900">
             Match History
           </div>
-          <h1 className="mt-2 text-2xl font-semibold tracking-tight text-slate-950">
-            {isLoading
-              ? "Loading…"
-              : completedMatches.length === 0
-              ? "No matches yet"
-              : `${completedMatches.length} ${completedMatches.length === 1 ? "match" : "matches"} played`}
-          </h1>
         </div>
 
         {/* ── Loading skeleton ────────────────────────────────────────────── */}

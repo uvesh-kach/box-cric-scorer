@@ -37,7 +37,7 @@ export default function MatchSummaryPage() {
     saveCompletedMatch(match)
     clearMatch()
     useMatchStore.setState({ match: null, history: [] })
-    router.push("/dashboard")
+    router.push("/")
   }
 
   const handleEndSeries = () => {
