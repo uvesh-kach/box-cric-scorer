@@ -113,9 +113,6 @@ export default function SeriesSummaryPage() {
           <div className="mt-2 text-2xl font-bold text-slate-900">
             {seriesResult}
           </div>
-          <div className="mt-1 text-sm text-slate-500">
-            {seriesMatches.length} {seriesMatches.length === 1 ? "match" : "matches"} played
-          </div>
         </div>
 
         {/* Tabs */}
@@ -429,7 +426,14 @@ function calculateSeriesStats(matches: MatchState[]) {
     .slice(0, 5)
 
   const mostWickets = Array.from(bowlingStats.values())
-    .sort((a, b) => b.wickets - a.wickets)
+    .sort((a, b) => {
+      if (b.wickets !== a.wickets) {
+        return b.wickets - a.wickets
+      }
+      const econA = a.balls > 0 ? a.runs / a.balls : a.runs
+      const econB = b.balls > 0 ? b.runs / b.balls : b.runs
+      return econA - econB
+    })
     .slice(0, 5)
 
   const mostSixes = Array.from(battingStats.values())

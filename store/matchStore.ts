@@ -33,6 +33,11 @@ type Store = {
     nonStriker: Player
     bowler: Player
   }) => void
+  reselectOpeners: (setup: {
+    striker: Player
+    nonStriker: Player
+    bowler: Player
+  }) => void
   closeCurrentInnings: () => void
   reset: () => void
 }
@@ -256,6 +261,34 @@ export const useMatchStore = create<Store>((set, get) => ({
         snapshotCurrentInnings(current)
       ),
       status: "live",
+    }
+
+    set({
+      match: updated,
+      history: [],
+      undoWicketSnapshot: null,
+      reselectBatterSnapshot: null,
+      reselectBowlerSnapshot: null,
+    })
+    saveMatch(updated)
+  },
+
+  reselectOpeners: ({ striker, nonStriker, bowler }) => {
+    const current = get().match
+    // Only allow if match is actively in early 2nd innings
+    if (!current || current.status !== "live" || current.currentInnings !== 2 || current.overs > 0 || current.balls > 0) {
+      return
+    }
+
+    const updated: MatchState = {
+      ...current,
+      striker,
+      nonStriker,
+      bowler,
+      battingOrder: [striker, nonStriker],
+      // in case we need to reset any pending states securely
+      pendingBatterSlot: null,
+      pendingBowlerChange: false,
     }
 
     set({ match: updated, history: [] })

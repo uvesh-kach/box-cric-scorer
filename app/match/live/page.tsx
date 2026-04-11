@@ -32,6 +32,7 @@ export default function LiveMatch() {
     undoWicketSnapshot,
     swapStrike,
     startNextInnings,
+    reselectOpeners,
     closeCurrentInnings,
   } = useMatchStore()
   const [nextInningsStrikerId, setNextInningsStrikerId] = useState("")
@@ -44,6 +45,7 @@ export default function LiveMatch() {
   const [fielderId, setFielderId] = useState("")
   const [seriesLeadText, setSeriesLeadText] = useState("")
   const [showAllOversDialog, setShowAllOversDialog] = useState(false)
+  const [showReselectOpenersDialog, setShowReselectOpenersDialog] = useState(false)
 
   useEffect(() => {
     hydrateMatch()
@@ -126,7 +128,9 @@ export default function LiveMatch() {
     !waitingForNextBatter &&
     !waitingForNextBowler
   const chaseInfo = getChaseInfo(match)
-  const nextInningsBattingTeam = match.battingTeam === "A" ? "B" : "A"
+  const nextInningsBattingTeam = inningsBreak 
+    ? (match.battingTeam === "A" ? "B" : "A")
+    : match.battingTeam
   const nextInningsBatters =
     nextInningsBattingTeam === "A" ? match.playersA : match.playersB
   const nextInningsBowlers =
@@ -139,8 +143,11 @@ export default function LiveMatch() {
   const canUndoBall = history.length > 0
   const canReselectBatter = Boolean(reselectBatterSnapshot) && !waitingForNextBatter
   const canReselectBowler = Boolean(reselectBowlerSnapshot) && !waitingForNextBowler && !waitingForNextBatter
-  // Show only after batter is selected (otherwise undoLastBall already handles it)
-  const canUndoWicket = Boolean(undoWicketSnapshot) && !waitingForNextBatter && history.length === 0
+  // Show only after batter is selected (otherwise undoLastBall already handles it), and only in the innings it happened.
+  // Because events are cleared per innings, history.length === 0 checking works, but we also ensure no events have passed just to be safe.
+  const canUndoWicket = Boolean(undoWicketSnapshot) && !waitingForNextBatter && history.length === 0 && match.events.length === 0
+
+  const canReselectOpeners = match.currentInnings === 2 && match.status === "live" && match.events.length === 0;
 
   const previousOverNumber = displayedOverNumber - 1
   const previousOverEvents = previousOverNumber > 0 ? getEventsForOver(match.events, previousOverNumber) : []
@@ -233,7 +240,7 @@ export default function LiveMatch() {
     closeWicketDialog()
   }
 
-  const handleStartNextInnings = () => {
+  const handleConfirmInningsSetup = () => {
     const striker = nextInningsBatters.find(
       (player) => player.id === nextInningsStrikerId
     )
@@ -248,10 +255,16 @@ export default function LiveMatch() {
       return
     }
 
-    startNextInnings({ striker, nonStriker, bowler })
+    if (inningsBreak) {
+      startNextInnings({ striker, nonStriker, bowler })
+    } else if (showReselectOpenersDialog) {
+      reselectOpeners({ striker, nonStriker, bowler })
+    }
+    
     setNextInningsStrikerId("")
     setNextInningsNonStrikerId("")
     setNextInningsBowlerId("")
+    setShowReselectOpenersDialog(false)
   }
 
   const completedOversForCrr = match.overs + match.balls / 6
@@ -492,6 +505,20 @@ export default function LiveMatch() {
             ↩ Undo wicket
           </button>
         )}
+
+        {canReselectOpeners && (
+          <button
+            onClick={() => {
+              setNextInningsStrikerId(match.striker.id)
+              setNextInningsNonStrikerId(match.nonStriker.id)
+              setNextInningsBowlerId(match.bowler.id)
+              setShowReselectOpenersDialog(true)
+            }}
+            className="w-full rounded-2xl border border-green-300 bg-green-50 px-4 py-3 text-sm font-medium text-green-800 shadow-sm backdrop-blur"
+          >
+            ↩ Reselect openers & bowler
+          </button>
+        )}
       </div>
 
       {waitingForNextBatter && (
@@ -672,16 +699,31 @@ export default function LiveMatch() {
         </div>
       )}
 
-      {inningsBreak && (
+      {(inningsBreak || showReselectOpenersDialog) && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-3">
           <div className="flex max-h-[85vh] w-full max-w-lg flex-col overflow-hidden rounded-2xl bg-white shadow-xl">
-            <div className="border-b px-4 py-4">
-              <div className="text-base font-semibold">Start next innings</div>
-              <div className="mt-1 text-sm text-gray-600">
-                Target: {match.target} |{" "}
-                {getTeamLabel(match, nextInningsBattingTeam)} need{" "}
-                {match.target ?? 0} runs in {match.oversPerInnings} overs.
+            <div className="flex justify-between items-center border-b px-4 py-4">
+              <div>
+                <div className="text-base font-semibold">
+                  {inningsBreak ? "Start next innings" : "Reselect openers"}
+                </div>
+                {inningsBreak && (
+                  <div className="mt-1 text-sm text-gray-600">
+                    Target: {match.target} |{" "}
+                    {getTeamLabel(match, nextInningsBattingTeam)} need{" "}
+                    {match.target ?? 0} runs in {match.oversPerInnings} overs.
+                  </div>
+                )}
               </div>
+              {showReselectOpenersDialog && (
+                <button
+                  onClick={() => setShowReselectOpenersDialog(false)}
+                  className="rounded-full p-2 hover:bg-slate-100 flex items-center justify-center transition-colors"
+                  aria-label="Close"
+                >
+                  ✕
+                </button>
+              )}
             </div>
 
             <div className="flex-1 space-y-4 overflow-y-auto px-4 py-4">
@@ -743,15 +785,17 @@ export default function LiveMatch() {
             </div>
 
             <div className="border-t bg-white px-4 py-4">
-              <div className="mb-3 text-xs text-gray-500">
-                Select striker, non-striker, and opening bowler to continue.
-              </div>
+              {inningsBreak && (
+                <div className="mb-3 text-xs text-gray-500">
+                  Select striker, non-striker, and opening bowler to continue.
+                </div>
+              )}
               <button
-                onClick={handleStartNextInnings}
+                onClick={handleConfirmInningsSetup}
                 disabled={!canStartNextInnings}
                 className="w-full rounded-xl border bg-slate-900 px-4 py-3 text-sm font-medium text-white disabled:opacity-50"
               >
-                Start innings 2
+                {inningsBreak ? "Start innings 2" : "Confirm reselection"}
               </button>
             </div>
           </div>
@@ -777,7 +821,7 @@ export default function LiveMatch() {
                 <div key={overNum} className="rounded-2xl border bg-white p-3 shadow-sm">
                   <div className="flex items-center justify-between mb-2">
                     <div className="font-medium text-sm text-slate-800">
-                      Over {overNum} <span className="text-slate-400 font-normal ml-1">• {bowlerName}</span>
+                      Over {overNum} <span className="text-slate-600 font-normal ml-1">• {bowlerName}</span>
                     </div>
                     <div className="text-xs font-semibold text-slate-600 bg-slate-100 border border-slate-200 px-2 py-0.5 rounded-lg">
                       {runs} runs {wickets > 0 && `• ${wickets} wkt${wickets > 1 ? 's' : ''}`}
