@@ -21,9 +21,34 @@ export function clearMatch() {
 }
 
 export function saveCompletedMatch(state: MatchState) {
+  state.syncStatus = state.syncStatus || "pending"
   const existing = loadCompletedMatches().filter((match) => match.id !== state.id)
   localStorage.setItem(COMPLETED_KEY, JSON.stringify([state, ...existing]))
   window.dispatchEvent(new Event(COMPLETED_MATCHES_UPDATED_EVENT))
+}
+
+export async function syncCompletedMatch(state: MatchState) {
+  try {
+    const response = await fetch("/api/matches/sync", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(state),
+    })
+
+    if (response.ok) {
+      state.syncStatus = "synced"
+      saveCompletedMatch(state)
+      return true
+    } else {
+      state.syncStatus = "failed"
+      saveCompletedMatch(state)
+      return false
+    }
+  } catch (e) {
+    state.syncStatus = "failed"
+    saveCompletedMatch(state)
+    return false
+  }
 }
 
 export function loadCompletedMatches(): MatchState[] {

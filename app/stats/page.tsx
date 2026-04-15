@@ -102,13 +102,6 @@ export default function StatsPage() {
             </div>
           </div>
 
-          {completedMatches !== null && (
-            <div className="mt-3 text-sm text-slate-500">
-              Across {overallStats.completedMatches} completed{" "}
-              {overallStats.completedMatches === 1 ? "match" : "matches"} and{" "}
-              {overallStats.playerCount} players.
-            </div>
-          )}
         </section>
 
         {completedMatches === null ? (

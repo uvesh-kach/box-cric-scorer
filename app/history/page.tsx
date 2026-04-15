@@ -1,73 +1,11 @@
 "use client"
 
 import Link from "next/link"
-import { useEffect, useMemo, useState } from "react"
+import { useEffect, useState } from "react"
 import { ChevronDown, ChevronUp, Trophy, Swords } from "lucide-react"
-import { MatchState } from "@/lib/types"
-import { loadCompletedMatches } from "@/lib/storage"
-import { getMatchResultSummary } from "@/lib/match-summary"
-import { calculateSeriesStanding } from "@/lib/series"
+import type { HistoryEntry, HistoryMatchSummary, HistoryResponse, HistorySeriesEntry } from "@/lib/history"
 
-// ─── Data helpers ────────────────────────────────────────────────────────────
-
-type GroupedEntry =
-  | { kind: "series"; seriesId: string; matches: MatchState[] }
-  | { kind: "standalone"; match: MatchState }
-
-function groupMatches(matches: MatchState[]): GroupedEntry[] {
-  const visited = new Set<string>()
-  const groups: GroupedEntry[] = []
-
-  for (const match of matches) {
-    if (visited.has(match.id)) continue
-    visited.add(match.id)
-
-    const siblings = matches.filter(
-      (m) => m.seriesId === match.seriesId && !visited.has(m.id)
-    )
-
-    // A match is part of a series when other matches share the same seriesId
-    const isSeriesMatch = siblings.length > 0 || match.id !== match.seriesId
-
-    if (isSeriesMatch) {
-      const allSiblings = matches.filter((m) => m.seriesId === match.seriesId)
-      allSiblings.forEach((m) => visited.add(m.id))
-      groups.push({ kind: "series", seriesId: match.seriesId, matches: allSiblings })
-    } else {
-      groups.push({ kind: "standalone", match })
-    }
-  }
-
-  return groups
-}
-
-function getSeriesResult(matches: MatchState[]): string {
-  if (matches.length === 0) return ""
-  const standing = calculateSeriesStanding(matches[0], matches)
-  const { teamA, teamB, teamAWins, teamBWins } = standing
-  if (teamAWins > teamBWins) return `${teamA} won ${teamAWins}–${teamBWins}`
-  if (teamBWins > teamAWins) return `${teamB} won ${teamBWins}–${teamAWins}`
-  return `Tied ${teamAWins}–${teamBWins}`
-}
-
-// ─── Sub-components ───────────────────────────────────────────────────────────
-
-function getHistoryCardResultText(match: MatchState) {
-  const summary = getMatchResultSummary(match)
-
-  if (!summary.detail) {
-    return summary.headline
-  }
-
-  if (/won$/i.test(summary.headline) && /^won by /i.test(summary.detail)) {
-    return `${summary.headline} ${summary.detail.replace(/^won /i, "").toLowerCase()}`
-  }
-
-  return `${summary.headline} ${summary.detail}`
-}
-
-function MatchCard({ match }: { match: MatchState }) {
-  const resultText = getHistoryCardResultText(match)
+function MatchCard({ match }: { match: HistoryMatchSummary }) {
   return (
     <Link
       href={`/history/${match.id}`}
@@ -77,38 +15,34 @@ function MatchCard({ match }: { match: MatchState }) {
         <div className="truncate text-sm font-semibold text-slate-900">
           {match.teamA} vs {match.teamB}
         </div>
-        <div className="mt-1 text-[13px] leading-5 text-slate-500">{resultText}</div>
+        <div className="mt-1 text-[13px] leading-5 text-slate-500">{match.resultText}</div>
       </div>
       <div className="shrink-0 text-xs text-slate-400">{match.oversPerInnings}ov</div>
     </Link>
   )
 }
 
-function SeriesGroup({ entry }: { entry: Extract<GroupedEntry, { kind: "series" }> }) {
+function SeriesGroup({ entry }: { entry: HistorySeriesEntry }) {
   const [open, setOpen] = useState(true)
-  const { matches } = entry
-  const first = matches[0]
-  const seriesResult = getSeriesResult(matches)
 
   return (
-    <div className="rounded-[28px] border border-amber-200 bg-white/90 shadow-sm backdrop-blur overflow-hidden">
-      {/* Series header — tap to collapse */}
+    <div className="overflow-hidden rounded-[28px] border border-amber-200 bg-white/90 shadow-sm backdrop-blur">
       <div className="flex items-start gap-3 px-4 py-3">
         <button
-          onClick={() => setOpen((v) => !v)}
+          onClick={() => setOpen((value) => !value)}
           className="flex min-w-0 flex-1 items-center gap-3 text-left"
         >
-        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-amber-100 text-amber-700">
-          <Trophy className="size-4" />
-        </span>
-        <div className="min-w-0 flex-1">
-          <div className="truncate text-sm font-semibold text-slate-900">
-            {first.teamA} vs {first.teamB}
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-amber-100 text-amber-700">
+            <Trophy className="size-4" />
+          </span>
+          <div className="min-w-0 flex-1">
+            <div className="truncate text-sm font-semibold text-slate-900">
+              {entry.teamA} vs {entry.teamB}
+            </div>
+            <div className="text-xs text-slate-500">
+              {entry.matches.length} {entry.matches.length === 1 ? "match" : "matches"} - {entry.resultText}
+            </div>
           </div>
-          <div className="text-xs text-slate-500">
-            {matches.length} {matches.length === 1 ? "match" : "matches"} · {seriesResult}
-          </div>
-        </div>
           {open ? (
             <ChevronUp className="size-4 shrink-0 text-slate-400" />
           ) : (
@@ -124,13 +58,12 @@ function SeriesGroup({ entry }: { entry: Extract<GroupedEntry, { kind: "series" 
         </Link>
       </div>
 
-      {/* Match list */}
       {open && (
-        <div className="border-t border-amber-100 px-3 pb-3 pt-2 space-y-2">
-          {matches.map((match, idx) => (
+        <div className="space-y-2 border-t border-amber-100 px-3 pb-3 pt-2">
+          {entry.matches.map((match, index) => (
             <div key={match.id} className="flex items-start gap-2">
-              <span className="mt-3 text-[11px] font-bold text-slate-400 w-5 shrink-0 text-center">
-                {idx + 1}
+              <span className="mt-3 w-5 shrink-0 text-center text-[11px] font-bold text-slate-400">
+                {index + 1}
               </span>
               <div className="min-w-0 flex-1">
                 <MatchCard match={match} />
@@ -143,8 +76,7 @@ function SeriesGroup({ entry }: { entry: Extract<GroupedEntry, { kind: "series" 
   )
 }
 
-function StandaloneCard({ match }: { match: MatchState }) {
-  const resultText = getHistoryCardResultText(match)
+function StandaloneCard({ match }: { match: HistoryMatchSummary }) {
   return (
     <Link
       href={`/history/${match.id}`}
@@ -158,7 +90,7 @@ function StandaloneCard({ match }: { match: MatchState }) {
           <div className="truncate text-sm font-semibold text-slate-900">
             {match.teamA} vs {match.teamB}
           </div>
-          <div className="mt-1 text-[13px] leading-5 text-slate-500">{resultText}</div>
+          <div className="mt-1 text-[13px] leading-5 text-slate-500">{match.resultText}</div>
         </div>
         <div className="shrink-0 text-xs text-slate-400">{match.oversPerInnings}ov</div>
       </div>
@@ -166,44 +98,82 @@ function StandaloneCard({ match }: { match: MatchState }) {
   )
 }
 
-// ─── Page ─────────────────────────────────────────────────────────────────────
-
 export default function HistoryPage() {
-  const [completedMatches, setCompletedMatches] = useState<MatchState[]>([])
+  const [entries, setEntries] = useState<HistoryEntry[]>([])
   const [isLoading, setIsLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
-    setCompletedMatches(loadCompletedMatches())
-    setIsLoading(false)
-  }, [])
+    const controller = new AbortController()
 
-  const groups = useMemo(() => groupMatches(completedMatches), [completedMatches])
+    async function loadHistory() {
+      try {
+        setIsLoading(true)
+        setError(null)
+
+        const response = await fetch("/api/history", {
+          cache: "no-store",
+          signal: controller.signal,
+        })
+
+        if (!response.ok) {
+          throw new Error("Unable to load history")
+        }
+
+        const data: HistoryResponse = await response.json()
+        setEntries(data.entries)
+      } catch (fetchError) {
+        if (controller.signal.aborted) {
+          return
+        }
+
+        console.error("History page fetch error:", fetchError)
+        setError("Could not load match history from the database.")
+      } finally {
+        if (!controller.signal.aborted) {
+          setIsLoading(false)
+        }
+      }
+    }
+
+    loadHistory()
+
+    return () => controller.abort()
+  }, [])
 
   return (
     <div className="min-h-screen bg-[radial-gradient(circle_at_top,#fde68a,transparent_26%),linear-gradient(180deg,#fff7ed_0%,#ffffff_45%,#f8fafc_100%)] px-3 py-4 pb-12">
       <div className="mx-auto max-w-3xl space-y-4">
-
-        {/* ── Header ─────────────────────────────────────────────────────── */}
         <div className="rounded-[28px] border border-amber-200 bg-white/90 p-4 shadow-sm backdrop-blur">
           <div className="inline-flex items-center gap-2 rounded-full border border-amber-300 bg-amber-100 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.22em] text-amber-900">
             Match History
           </div>
         </div>
 
-        {/* ── Loading skeleton ────────────────────────────────────────────── */}
         {isLoading && (
           <div className="space-y-3">
-            {[1, 2, 3].map((i) => (
+            {[1, 2, 3].map((item) => (
               <div
-                key={i}
+                key={item}
                 className="h-20 animate-pulse rounded-[28px] border border-slate-200 bg-white/90"
               />
             ))}
           </div>
         )}
 
-        {/* ── Empty state ──────────────────────────────────────────────────── */}
-        {!isLoading && completedMatches.length === 0 && (
+        {!isLoading && error && (
+          <div className="rounded-[28px] border border-rose-200 bg-white/90 px-4 py-8 text-center shadow-sm backdrop-blur">
+            <p className="text-sm text-rose-600">{error}</p>
+            <Link
+              href="/"
+              className="mt-4 inline-block rounded-2xl bg-slate-900 px-5 py-2.5 text-sm font-medium text-white"
+            >
+              Go to dashboard
+            </Link>
+          </div>
+        )}
+
+        {!isLoading && !error && entries.length === 0 && (
           <div className="rounded-[28px] border border-slate-200 bg-white/90 px-4 py-8 text-center shadow-sm backdrop-blur">
             <p className="text-sm text-slate-500">No completed matches yet.</p>
             <Link
@@ -215,9 +185,9 @@ export default function HistoryPage() {
           </div>
         )}
 
-        {/* ── Groups ──────────────────────────────────────────────────────── */}
         {!isLoading &&
-          groups.map((entry) =>
+          !error &&
+          entries.map((entry) =>
             entry.kind === "series" ? (
               <SeriesGroup key={entry.seriesId} entry={entry} />
             ) : (

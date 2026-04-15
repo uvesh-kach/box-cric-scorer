@@ -144,11 +144,12 @@ model BowlingInnings {
   matchId  String
   playerId String
 
-  overs   Int @default(0)
-  balls   Int @default(0)
-  runs    Int @default(0)
-  wickets Int @default(0)
-  maidens Int @default(0)
+  balls              Int @default(0)
+  runs               Int @default(0)
+  wickets            Int @default(0)
+  maidens            Int @default(0)
+  bestBowlingWickets Int @default(0)
+  bestBowlingRuns    Int @default(0)
 
   match     Match    @relation(fields: [matchId], references: [id])
   player    Player   @relation(fields: [playerId], references: [id])

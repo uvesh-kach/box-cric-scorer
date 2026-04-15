@@ -58,6 +58,7 @@ export type MatchState = {
   inningsHistory?: InningsRecord[]
 
   status: "live" | "innings_break" | "completed"
+  syncStatus?: "synced" | "pending" | "failed"
 }
 
 export type InningsRecord = {

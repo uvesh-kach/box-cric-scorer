@@ -4,7 +4,7 @@ import { useEffect, useState } from "react"
 import { useRouter } from "next/navigation"
 import { useMatchStore } from "@/store/matchStore"
 import { useCreateMatchStore } from "@/store/createMatchStore"
-import { clearMatch, saveCompletedMatch, loadCompletedMatches } from "@/lib/storage"
+import { clearMatch, saveCompletedMatch, loadCompletedMatches, syncCompletedMatch } from "@/lib/storage"
 import MatchSummaryView from "@/components/match-summary-view"
 
 export default function MatchSummaryPage() {
@@ -35,6 +35,7 @@ export default function MatchSummaryPage() {
   const handleEndMatch = () => {
     setIsFinishing(true)
     saveCompletedMatch(match)
+    syncCompletedMatch(match)
     clearMatch()
     useMatchStore.setState({ match: null, history: [] })
     router.push("/")
@@ -43,6 +44,7 @@ export default function MatchSummaryPage() {
   const handleEndSeries = () => {
     setIsFinishing(true)
     saveCompletedMatch(match)
+    syncCompletedMatch(match)
     clearMatch()
     useMatchStore.setState({ match: null, history: [] })
     router.push(`/series/${match.seriesId}/summary`)
@@ -57,6 +59,7 @@ export default function MatchSummaryPage() {
 
   const handleRematch = () => {
     saveCompletedMatch(match)
+    syncCompletedMatch(match)
     preloadFromMatch(match)
     router.push("/match/rematch")
   }
