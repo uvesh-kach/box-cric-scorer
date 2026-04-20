@@ -21,9 +21,20 @@ export async function POST(req: Request) {
     )
   }
 
+  const existing = await db.player.findFirst({
+    where: { name: { equals: trimmedName, mode: "insensitive" } },
+  })
+
+  if (existing) {
+    return NextResponse.json(
+      { error: `A player named "${trimmedName}" already exists.` },
+      { status: 409 }
+    )
+  }
+
   const player = await db.player.create({
     data: { name: trimmedName },
   })
 
-  return NextResponse.json(player)
+  return NextResponse.json(player, { status: 201 })
 }

@@ -56,6 +56,12 @@ export default function PlayersPage() {
     setSaveState("idle")
   }
 
+  const filteredPlayers = quickName.trim()
+    ? players.filter((p) =>
+        p.name.toLowerCase().includes(quickName.trim().toLowerCase())
+      )
+    : players
+
   const addPlayer = async () => {
     const trimmedName = quickName.trim()
 
@@ -198,7 +204,7 @@ export default function PlayersPage() {
                   void addPlayer()
                 }
               }}
-              placeholder="Quick add with just a name"
+              placeholder="Search or add a player"
               disabled={isMutating}
               className="h-11 w-full rounded-2xl border border-slate-300 bg-white px-4 text-sm outline-none transition focus:border-amber-500"
             />
@@ -230,18 +236,22 @@ export default function PlayersPage() {
           <div className="mb-3 flex items-center justify-between px-1">
             <div>
               <h2 className="text-sm font-semibold text-slate-950">Player list</h2>
-            
             </div>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => void fetchPlayers()}
-              disabled={isLoadingPlayers}
-              className="rounded-xl"
-            >
-              <RefreshCw className={isLoadingPlayers ? "size-4 animate-spin" : "size-4"} />
-              Refresh
-            </Button>
+            <div className="flex items-center gap-2">
+              <span className="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-semibold text-slate-600">
+                {quickName.trim() ? `${filteredPlayers.length} of ${players.length}` : `${players.length} total`}
+              </span>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => void fetchPlayers()}
+                disabled={isLoadingPlayers}
+                className="rounded-xl"
+              >
+                <RefreshCw className={isLoadingPlayers ? "size-4 animate-spin" : "size-4"} />
+                Refresh
+              </Button>
+            </div>
           </div>
 
           {isLoadingPlayers ? (
@@ -257,9 +267,13 @@ export default function PlayersPage() {
             <div className="rounded-2xl border border-dashed border-slate-300 bg-slate-50 px-4 py-8 text-center text-sm text-slate-500">
               No players yet. Use quick add above to create your first one.
             </div>
+          ) : filteredPlayers.length === 0 ? (
+            <div className="rounded-2xl border border-dashed border-slate-300 bg-slate-50 px-4 py-8 text-center text-sm text-slate-500">
+              No players found for &ldquo;{quickName.trim()}&rdquo;.
+            </div>
           ) : (
             <div className="space-y-2">
-              {players.map((player) => {
+              {filteredPlayers.map((player) => {
                 const isEditing = editingId === player.id
                 const isBusy = activePlayerId === player.id
 
