@@ -112,6 +112,7 @@ export async function POST(req: Request) {
           fours: entry.fours,
           sixes: entry.sixes,
           isOut: entry.dismissal !== "not out" && entry.dismissal !== "DNB",
+          dismissalText: entry.dismissal,
         }))
 
         if (refinedBattingData.length > 0) {

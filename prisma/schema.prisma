@@ -127,6 +127,7 @@ model BattingInnings {
   fours Int     @default(0)
   sixes Int     @default(0)
   isOut Boolean @default(false)
+  dismissalText String?
 
   match     Match    @relation(fields: [matchId], references: [id])
   player    Player   @relation(fields: [playerId], references: [id])
