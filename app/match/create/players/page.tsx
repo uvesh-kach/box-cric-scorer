@@ -32,6 +32,7 @@ export default function PlayerSelect() {
   const [name, setName] = useState("")
   const [isLoading, setIsLoading] = useState(true)
   const [isAdding, setIsAdding] = useState(false)
+  const [addError, setAddError] = useState("")
 
   const teamALabel = teamA || "Team A"
   const teamBLabel = teamB || "Team B"
@@ -55,6 +56,7 @@ export default function PlayerSelect() {
       return
     }
 
+    setAddError("")
     setIsAdding(true)
 
     try {
@@ -66,9 +68,16 @@ export default function PlayerSelect() {
         body: JSON.stringify({ name: trimmedName }),
       })
 
+      if (!res.ok) {
+        const data = (await res.json()) as { error?: string }
+        throw new Error(data.error || "Could not add player.")
+      }
+
       const newPlayer = (await res.json()) as Player
       setPlayersList((current) => [newPlayer, ...current])
       setName("")
+    } catch (err) {
+      setAddError(err instanceof Error ? err.message : "Could not add player.")
     } finally {
       setIsAdding(false)
     }
@@ -105,6 +114,12 @@ export default function PlayerSelect() {
   }
 
   const canContinue = teamAPlayers.length >= 2 && teamBPlayers.length >= 2
+
+  const filteredPlayers = name.trim()
+    ? players.filter((p) =>
+        p.name.toLowerCase().includes(name.trim().toLowerCase())
+      )
+    : players
 
   return (
     <div className="min-h-screen bg-[radial-gradient(circle_at_top,#fde68a,transparent_26%),linear-gradient(180deg,#fff7ed_0%,#ffffff_45%,#f8fafc_100%)] px-3 py-4 pb-28">
@@ -170,13 +185,16 @@ export default function PlayerSelect() {
           <div className="flex gap-2">
             <input
               value={name}
-              onChange={(e) => setName(e.target.value)}
+              onChange={(e) => {
+                setName(e.target.value)
+                setAddError("")
+              }}
               onKeyDown={(e) => {
                 if (e.key === "Enter" && !isAdding) {
                   void addPlayer()
                 }
               }}
-              placeholder="Quick add player"
+              placeholder="Search or add a player"
               className="h-10 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm outline-none transition focus:border-amber-500"
             />
             <Button
@@ -199,13 +217,18 @@ export default function PlayerSelect() {
               <RefreshCw className={isLoading ? "size-4 animate-spin" : "size-4"} />
             </Button>
           </div>
+          {addError ? (
+            <div className="mt-2 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
+              {addError}
+            </div>
+          ) : null}
         </section>
 
         <section className="rounded-[24px] border border-slate-200 bg-white/90 p-3 shadow-sm backdrop-blur">
           <div className="mb-2 flex items-center justify-between gap-3 px-1">
             <div className="text-sm font-semibold text-slate-950">Available players</div>
             <div className="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-semibold text-slate-600">
-              {players.length} total
+              {name.trim() ? `${filteredPlayers.length} of ${players.length}` : `${players.length} total`}
             </div>
           </div>
 
@@ -222,9 +245,13 @@ export default function PlayerSelect() {
             <div className="py-6 text-center text-sm text-slate-400">
               No players yet. Add one above to start selecting teams.
             </div>
+          ) : filteredPlayers.length === 0 ? (
+            <div className="py-6 text-center text-sm text-slate-400">
+              No players found for &ldquo;{name.trim()}&rdquo;.
+            </div>
           ) : (
             <div className="space-y-2">
-              {players.map((player) => {
+              {filteredPlayers.map((player) => {
                 const inA = teamAPlayers.some((entry) => entry.id === player.id)
                 const inB = teamBPlayers.some((entry) => entry.id === player.id)
                 const assignmentLabel = inA

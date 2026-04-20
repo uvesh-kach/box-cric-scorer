@@ -18,6 +18,7 @@ export default function RematchPage() {
   const [name, setName] = useState("")
   const [isAdding, setIsAdding] = useState(false)
   const [isLoading, setIsLoading] = useState(true)
+  const [addError, setAddError] = useState("")
 
   const teamALabel = create.teamA || "Team A"
   const teamBLabel = create.teamB || "Team B"
@@ -54,6 +55,7 @@ export default function RematchPage() {
       return
     }
 
+    setAddError("")
     setIsAdding(true)
 
     try {
@@ -62,9 +64,17 @@ export default function RematchPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ name: trimmedName }),
       })
+
+      if (!res.ok) {
+        const data = (await res.json()) as { error?: string }
+        throw new Error(data.error || "Could not add player.")
+      }
+
       const newPlayer = (await res.json()) as Player
       setPlayersList((current) => [newPlayer, ...current])
       setName("")
+    } catch (err) {
+      setAddError(err instanceof Error ? err.message : "Could not add player.")
     } finally {
       setIsAdding(false)
     }
@@ -97,6 +107,12 @@ export default function RematchPage() {
   }
 
   const canContinue = create.playersA.length >= 2 && create.playersB.length >= 2
+
+  const filteredPlayers = name.trim()
+    ? players.filter((p) =>
+        p.name.toLowerCase().includes(name.trim().toLowerCase())
+      )
+    : players
 
   if (!hydrated) {
     return (
@@ -212,13 +228,16 @@ export default function RematchPage() {
           <div className="flex gap-2">
             <input
               value={name}
-              onChange={(e) => setName(e.target.value)}
+              onChange={(e) => {
+                setName(e.target.value)
+                setAddError("")
+              }}
               onKeyDown={(e) => {
                 if (e.key === "Enter" && !isAdding) {
                   void addPlayer()
                 }
               }}
-              placeholder="Quick add player"
+              placeholder="Search or add a player"
               className="h-10 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm outline-none transition focus:border-amber-500"
             />
             <button
@@ -234,13 +253,18 @@ export default function RematchPage() {
               )}
             </button>
           </div>
+          {addError ? (
+            <div className="mt-2 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
+              {addError}
+            </div>
+          ) : null}
         </section>
 
         <section className="rounded-[24px] border border-slate-200 bg-white/90 p-3 shadow-sm backdrop-blur">
           <div className="mb-2 flex items-center justify-between gap-3 px-1">
             <div className="text-sm font-semibold text-slate-950">Available players</div>
             <div className="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-semibold text-slate-600">
-              {players.length} total
+              {name.trim() ? `${filteredPlayers.length} of ${players.length}` : `${players.length} total`}
             </div>
           </div>
 
@@ -257,9 +281,13 @@ export default function RematchPage() {
             <div className="py-6 text-center text-sm text-slate-400">
               No players yet. Add one above.
             </div>
+          ) : filteredPlayers.length === 0 ? (
+            <div className="py-6 text-center text-sm text-slate-400">
+              No players found for &ldquo;{name.trim()}&rdquo;.
+            </div>
           ) : (
             <div className="space-y-2">
-              {players.map((player) => {
+              {filteredPlayers.map((player) => {
                 const inA = create.playersA.some((entry) => entry.id === player.id)
                 const inB = create.playersB.some((entry) => entry.id === player.id)
 
