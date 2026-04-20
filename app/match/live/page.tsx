@@ -143,9 +143,10 @@ export default function LiveMatch() {
   const canUndoBall = history.length > 0
   const canReselectBatter = Boolean(reselectBatterSnapshot) && !waitingForNextBatter
   const canReselectBowler = Boolean(reselectBowlerSnapshot) && !waitingForNextBowler && !waitingForNextBatter
-  // Show only after batter is selected (otherwise undoLastBall already handles it), and only in the innings it happened.
-  // Because events are cleared per innings, history.length === 0 checking works, but we also ensure no events have passed just to be safe.
-  const canUndoWicket = Boolean(undoWicketSnapshot) && !waitingForNextBatter && history.length === 0 && match.events.length === 0
+  // Show only after batter is selected (otherwise undoLastBall already handles it).
+  // history is cleared to [] by selectNextBatter and grows again on the next ball — so
+  // history.length === 0 is the correct guard for "no ball has been bowled since the wicket".
+  const canUndoWicket = Boolean(undoWicketSnapshot) && !waitingForNextBatter && history.length === 0
 
   const canReselectOpeners = match.currentInnings === 2 && match.status === "live" && match.events.length === 0;
 
