@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react"
 import { useRouter } from "next/navigation"
-import { BallEvent, Player, WicketType, MatchState } from "@/lib/types"
+import { BallEvent, Player, WicketType } from "@/lib/types"
 import { useMatchStore } from "@/store/matchStore"
 import {
   BALLS_PER_OVER,
@@ -43,22 +43,12 @@ export default function LiveMatch() {
     useState<WicketType>("bowled")
   const [dismissedBatterId, setDismissedBatterId] = useState("")
   const [fielderId, setFielderId] = useState("")
-  const [seriesLeadText, setSeriesLeadText] = useState("")
   const [showAllOversDialog, setShowAllOversDialog] = useState(false)
   const [showReselectOpenersDialog, setShowReselectOpenersDialog] = useState(false)
 
   useEffect(() => {
     hydrateMatch()
   }, [hydrateMatch])
-
-  useEffect(() => {
-    if (!match) return
-
-    const completedMatches = loadCompletedMatches()
-    const standing = calculateSeriesStanding(match, completedMatches)
-    const leadText = getSeriesLeadText(standing)
-    setSeriesLeadText(leadText)
-  }, [match])
 
   useEffect(() => {
     if (
@@ -82,6 +72,13 @@ export default function LiveMatch() {
   const inningsComplete = match.status === "completed"
   const inningsBreak = match.status === "innings_break"
   const inningsClosed = inningsComplete || inningsBreak
+  const completedMatches = loadCompletedMatches()
+  const standing = calculateSeriesStanding(match, completedMatches)
+  const seriesLeadText = getSeriesLeadText(standing)
+  const battingTeamKey = resolveBattingTeam(match)
+  const bowlingTeamKey = battingTeamKey === "A" ? "B" : "A"
+  const battingTeamLabel = getTeamLabel(match, battingTeamKey)
+  const bowlingTeamLabel = getTeamLabel(match, bowlingTeamKey)
   const waitingForNextBatter = Boolean(match.pendingBatterSlot)
   const waitingForNextBowler = match.pendingBowlerChange
   const scoreText = `${match.score}/${match.wickets}`
@@ -151,10 +148,7 @@ export default function LiveMatch() {
   const canReselectOpeners = match.currentInnings === 2 && match.status === "live" && match.events.length === 0;
 
   const previousOverNumber = displayedOverNumber - 1
-  const previousOverEvents = previousOverNumber > 0 ? getEventsForOver(match.events, previousOverNumber) : []
-  const previousOverBowlerId = previousOverEvents.length > 0 ? previousOverEvents[0].bowledById : null
   const allMatchPlayers = [...match.playersA, ...match.playersB]
-  const previousOverBowler = previousOverBowlerId ? allMatchPlayers.find(p => p.id === previousOverBowlerId)?.name : ""
 
   const allPreviousOversData = Array.from({ length: previousOverNumber }, (_, i) => i + 1).reverse().map(overNum => {
     const evts = getEventsForOver(match.events, overNum)
@@ -290,8 +284,16 @@ export default function LiveMatch() {
           <div className="flex items-start justify-between gap-3">
             <div>
               <div className="flex items-center gap-3">
-                <div className="text-lg font-semibold">
-                  {match.teamA} vs {match.teamB}
+                <div className="flex flex-wrap items-baseline gap-1.5">
+                  <span className="text-lg font-semibold text-slate-950">
+                    {battingTeamLabel}
+                  </span>
+                  <span className="text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-400">
+                    vs
+                  </span>
+                  <span className="text-sm font-medium text-slate-500">
+                    {bowlingTeamLabel}
+                  </span>
                 </div>
                 <div className="mt-1 inline-flex items-center gap-2 text-xs animate-pulse uppercase tracking-[0.18em] text-emerald-600">
                   <span className="h-2 w-2 rounded-full bg-emerald-500 "></span>

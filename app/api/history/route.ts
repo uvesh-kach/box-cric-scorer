@@ -127,7 +127,7 @@ function buildHistoryEntries(matchSummaries: MatchHistorySummary[]): HistoryEntr
 
   const multiMatchSeriesIds = new Set(
     Array.from(seriesMatches.entries())
-      .filter(([, matches]) => matches.length > 1)
+      .filter(([seriesId, matches]) => matches.length > 1 || (matches.length === 1 && matches[0].summary.id !== seriesId))
       .map(([seriesId]) => seriesId)
   )
 

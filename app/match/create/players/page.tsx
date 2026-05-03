@@ -139,25 +139,6 @@ export default function PlayerSelect() {
                 Select Players
               </div>
             </div>
-
-            <div className="grid grid-cols-2 gap-2 text-sm">
-              <div className="rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3">
-                <div className="truncate font-semibold text-emerald-900">
-                  {teamA ? `${teamA} (A)` : "Team A"}
-                </div>
-                <div className="mt-1 text-2xl font-semibold text-emerald-700">
-                  {teamAPlayers.length}
-                </div>
-              </div>
-              <div className="rounded-2xl border border-blue-200 bg-blue-50 px-4 py-3">
-                <div className="truncate font-semibold text-blue-900">
-                  {teamB ? `${teamB} (B)` : "Team B"}
-                </div>
-                <div className="mt-1 text-2xl font-semibold text-blue-700">
-                  {teamBPlayers.length}
-                </div>
-              </div>
-            </div>
           </div>
         </section>
 
@@ -254,12 +235,6 @@ export default function PlayerSelect() {
               {filteredPlayers.map((player) => {
                 const inA = teamAPlayers.some((entry) => entry.id === player.id)
                 const inB = teamBPlayers.some((entry) => entry.id === player.id)
-                const assignmentLabel = inA
-                  ? `${teamALabel} selected`
-                  : inB
-                    ? `${teamBLabel} selected`
-                    : null
-
                 return (
                   <div
                     key={player.id}
@@ -269,11 +244,6 @@ export default function PlayerSelect() {
                       <div className="truncate text-sm font-medium text-slate-900">
                         {player.name}
                       </div>
-                      {assignmentLabel ? (
-                        <div className="mt-0.5 text-[11px] font-medium text-slate-500">
-                          {assignmentLabel}
-                        </div>
-                      ) : null}
                     </div>
 
                     <div className="flex gap-2">
@@ -310,14 +280,7 @@ export default function PlayerSelect() {
       </div>
 
       <div className="fixed inset-x-0 bottom-0 border-t border-slate-200 bg-white/95 px-3 py-3 backdrop-blur">
-        <div className="mx-auto flex max-w-3xl items-center justify-between gap-3">
-          <div className="min-w-0 text-sm text-slate-600">
-            <div className="truncate font-medium text-slate-900">
-              {teamALabel} {teamAPlayers.length} | {teamBLabel} {teamBPlayers.length}
-            </div>
-            <div>{canContinue ? "Teams ready for toss setup" : "Pick at least 2 players per team"}</div>
-          </div>
-
+        <div className="mx-auto flex max-w-3xl items-center justify-end gap-3">
           <Button
             disabled={!canContinue}
             onClick={() => {

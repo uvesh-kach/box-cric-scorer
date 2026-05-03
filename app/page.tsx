@@ -1,5 +1,6 @@
 "use client"
 
+import { useEffect } from "react"
 import { useRouter } from "next/navigation"
 import {
   ArrowRight,
@@ -8,6 +9,8 @@ import {
   PlusCircle,
   Users,
 } from "lucide-react"
+
+import { loadCompletedMatches, syncCompletedMatch } from "@/lib/storage"
 
 const actions = [
   {
@@ -46,6 +49,21 @@ const actions = [
 
 export default function Dashboard() {
   const router = useRouter()
+
+  useEffect(() => {
+    const retrySyncs = async () => {
+      const matches = loadCompletedMatches()
+      const failedMatches = matches.filter(
+        (m) => m.syncStatus === "failed" || m.syncStatus === "pending"
+      )
+      
+      for (const match of failedMatches) {
+        await syncCompletedMatch(match)
+      }
+    }
+
+    void retrySyncs()
+  }, [])
 
   return (
     <div className="min-h-screen bg-[radial-gradient(circle_at_top,#fde68a,transparent_28%),linear-gradient(180deg,#fff7ed_0%,#ffffff_45%,#f8fafc_100%)] px-3 py-4">
