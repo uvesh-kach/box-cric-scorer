@@ -20,6 +20,20 @@ export async function PATCH(req: Request, context: RouteContext) {
   }
 
   try {
+    const duplicate = await db.player.findFirst({
+      where: {
+        name: { equals: trimmedName, mode: "insensitive" },
+        NOT: { id },
+      },
+    })
+
+    if (duplicate) {
+      return NextResponse.json(
+        { error: `A player named "${trimmedName}" already exists.` },
+        { status: 409 }
+      )
+    }
+
     const player = await db.player.update({
       where: { id },
       data: { name: trimmedName },

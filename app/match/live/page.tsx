@@ -1091,6 +1091,10 @@ function formatBallForOver(
   noBallExtra: boolean
 ) {
   if (event.isWicket) {
+    if (event.wicketType === "retired_out") {
+      return "RO"
+    }
+
     return event.extraType
       ? `${getExtraLabel(event, wideExtra, noBallExtra)}+W`
       : "W"

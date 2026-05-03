@@ -10,24 +10,32 @@ import {
   RefreshCw,
   Users,
 } from "lucide-react"
-import { Button } from "@/components/ui/button"
-import { useCreateMatchStore } from "@/store/createMatchStore"
 
-type Player = {
-  id: string
-  name: string
-}
+import { TeamRosterCard } from "@/components/team-roster-card"
+import { Button } from "@/components/ui/button"
+import { Player } from "@/lib/types"
+import { useCreateMatchStore } from "@/store/createMatchStore"
 
 export default function PlayerSelect() {
   const router = useRouter()
-  const { teamA, teamB, setPlayers } = useCreateMatchStore()
+  const {
+    teamA,
+    teamB,
+    playersA,
+    playersB,
+    setPlayers,
+  } = useCreateMatchStore()
 
   const [players, setPlayersList] = useState<Player[]>([])
-  const [teamAPlayers, setTeamA] = useState<Player[]>([])
-  const [teamBPlayers, setTeamB] = useState<Player[]>([])
+  const [teamAPlayers, setTeamA] = useState<Player[]>(playersA)
+  const [teamBPlayers, setTeamB] = useState<Player[]>(playersB)
   const [name, setName] = useState("")
   const [isLoading, setIsLoading] = useState(true)
   const [isAdding, setIsAdding] = useState(false)
+  const [addError, setAddError] = useState("")
+
+  const teamALabel = teamA || "Team A"
+  const teamBLabel = teamB || "Team B"
 
   const fetchPlayers = async () => {
     setIsLoading(true)
@@ -48,6 +56,7 @@ export default function PlayerSelect() {
       return
     }
 
+    setAddError("")
     setIsAdding(true)
 
     try {
@@ -59,53 +68,66 @@ export default function PlayerSelect() {
         body: JSON.stringify({ name: trimmedName }),
       })
 
+      if (!res.ok) {
+        const data = (await res.json()) as { error?: string }
+        throw new Error(data.error || "Could not add player.")
+      }
+
       const newPlayer = (await res.json()) as Player
       setPlayersList((current) => [newPlayer, ...current])
       setName("")
+    } catch (err) {
+      setAddError(err instanceof Error ? err.message : "Could not add player.")
     } finally {
       setIsAdding(false)
     }
   }
 
   useEffect(() => {
-    fetchPlayers()
+    void fetchPlayers()
   }, [])
 
   const toggleTeam = (player: Player, team: "A" | "B") => {
-    const newA = teamAPlayers.filter((p) => p.id !== player.id)
-    const newB = teamBPlayers.filter((p) => p.id !== player.id)
+    const nextA = teamAPlayers.filter((entry) => entry.id !== player.id)
+    const nextB = teamBPlayers.filter((entry) => entry.id !== player.id)
 
     if (team === "A") {
-      if (teamAPlayers.find((p) => p.id === player.id)) {
-        setTeamA(newA)
-        setTeamB(newB)
+      if (teamAPlayers.some((entry) => entry.id === player.id)) {
+        setTeamA(nextA)
+        setTeamB(nextB)
         return
       }
 
-      setTeamA([...newA, player])
-      setTeamB(newB)
+      setTeamA([...nextA, player])
+      setTeamB(nextB)
       return
     }
 
-    if (teamBPlayers.find((p) => p.id === player.id)) {
-      setTeamA(newA)
-      setTeamB(newB)
+    if (teamBPlayers.some((entry) => entry.id === player.id)) {
+      setTeamA(nextA)
+      setTeamB(nextB)
       return
     }
 
-    setTeamA(newA)
-    setTeamB([...newB, player])
+    setTeamA(nextA)
+    setTeamB([...nextB, player])
   }
 
   const canContinue = teamAPlayers.length >= 2 && teamBPlayers.length >= 2
 
+  const filteredPlayers = name.trim()
+    ? players.filter((p) =>
+        p.name.toLowerCase().includes(name.trim().toLowerCase())
+      )
+    : players
+
   return (
     <div className="min-h-screen bg-[radial-gradient(circle_at_top,#fde68a,transparent_26%),linear-gradient(180deg,#fff7ed_0%,#ffffff_45%,#f8fafc_100%)] px-3 py-4 pb-28">
-      <div className="mx-auto max-w-3xl space-y-4">
+      <div className="mx-auto max-w-3xl space-y-3">
         <section className="rounded-[28px] border border-amber-200 bg-white/90 p-4 shadow-sm backdrop-blur">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
             <div className="space-y-2">
-              <Button asChild variant="outline" size="sm" className="rounded-xl mr-2">
+              <Button asChild variant="outline" size="sm" className="mr-2 rounded-xl">
                 <Link href="/match/create">
                   <ArrowLeft className="size-4" />
                   Match
@@ -121,7 +143,7 @@ export default function PlayerSelect() {
             <div className="grid grid-cols-2 gap-2 text-sm">
               <div className="rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3">
                 <div className="truncate font-semibold text-emerald-900">
-                  {teamA + " (A)" || "Team A"}
+                  {teamA ? `${teamA} (A)` : "Team A"}
                 </div>
                 <div className="mt-1 text-2xl font-semibold text-emerald-700">
                   {teamAPlayers.length}
@@ -129,7 +151,7 @@ export default function PlayerSelect() {
               </div>
               <div className="rounded-2xl border border-blue-200 bg-blue-50 px-4 py-3">
                 <div className="truncate font-semibold text-blue-900">
-                  {teamB + " (B)" || "Team B"}
+                  {teamB ? `${teamB} (B)` : "Team B"}
                 </div>
                 <div className="mt-1 text-2xl font-semibold text-blue-700">
                   {teamBPlayers.length}
@@ -139,66 +161,126 @@ export default function PlayerSelect() {
           </div>
         </section>
 
-        <section className="rounded-[28px] border border-slate-200 bg-white/90 p-4 shadow-sm backdrop-blur">
+        <section className="rounded-[24px] border border-slate-200 bg-white/90 p-3 shadow-sm backdrop-blur">
+          <div className="mb-2 text-xs font-semibold uppercase tracking-[0.18em] text-slate-500">
+            Selected Players
+          </div>
+          <div className="grid gap-2 sm:grid-cols-2">
+            <TeamRosterCard
+              teamName={teamALabel}
+              teamKey="A"
+              players={teamAPlayers}
+              tone="emerald"
+            />
+            <TeamRosterCard
+              teamName={teamBLabel}
+              teamKey="B"
+              players={teamBPlayers}
+              tone="blue"
+            />
+          </div>
+        </section>
+
+        <section className="rounded-[24px] border border-slate-200 bg-white/90 p-3 shadow-sm backdrop-blur">
           <div className="flex gap-2">
             <input
               value={name}
-              onChange={(e) => setName(e.target.value)}
+              onChange={(e) => {
+                setName(e.target.value)
+                setAddError("")
+              }}
               onKeyDown={(e) => {
                 if (e.key === "Enter" && !isAdding) {
                   void addPlayer()
                 }
               }}
-              placeholder="Quick add player"
-              className="h-11 w-full rounded-2xl border border-slate-300 bg-white px-4 text-sm outline-none transition focus:border-amber-500"
+              placeholder="Search or add a player"
+              className="h-10 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm outline-none transition focus:border-amber-500"
             />
             <Button
               onClick={() => void addPlayer()}
               disabled={isAdding}
-              className="h-11 rounded-2xl bg-slate-950 px-4 text-white hover:bg-slate-800"
+              className="h-10 rounded-xl bg-slate-950 px-3 text-white hover:bg-slate-800"
             >
-              {isAdding ? <RefreshCw className="size-4 animate-spin" /> : <Plus className="size-4" />}
+              {isAdding ? (
+                <RefreshCw className="size-4 animate-spin" />
+              ) : (
+                <Plus className="size-4" />
+              )}
             </Button>
             <Button
               variant="outline"
               onClick={() => void fetchPlayers()}
               disabled={isLoading}
-              className="h-11 rounded-2xl px-4"
+              className="h-10 rounded-xl px-3"
             >
               <RefreshCw className={isLoading ? "size-4 animate-spin" : "size-4"} />
             </Button>
           </div>
+          {addError ? (
+            <div className="mt-2 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
+              {addError}
+            </div>
+          ) : null}
         </section>
 
-        <section className="rounded-[28px] border border-slate-200 bg-white/90 p-3 shadow-sm backdrop-blur">
+        <section className="rounded-[24px] border border-slate-200 bg-white/90 p-3 shadow-sm backdrop-blur">
+          <div className="mb-2 flex items-center justify-between gap-3 px-1">
+            <div className="text-sm font-semibold text-slate-950">Available players</div>
+            <div className="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-semibold text-slate-600">
+              {name.trim() ? `${filteredPlayers.length} of ${players.length}` : `${players.length} total`}
+            </div>
+          </div>
+
           {isLoading ? (
             <div className="space-y-2">
               {Array.from({ length: 6 }, (_, index) => (
                 <div
                   key={index}
-                  className="h-14 animate-pulse rounded-2xl border border-slate-200 bg-slate-50"
+                  className="h-12 animate-pulse rounded-xl border border-slate-200 bg-slate-50"
                 />
               ))}
             </div>
+          ) : players.length === 0 ? (
+            <div className="py-6 text-center text-sm text-slate-400">
+              No players yet. Add one above to start selecting teams.
+            </div>
+          ) : filteredPlayers.length === 0 ? (
+            <div className="py-6 text-center text-sm text-slate-400">
+              No players found for &ldquo;{name.trim()}&rdquo;.
+            </div>
           ) : (
             <div className="space-y-2">
-              {players.map((p) => {
-                const inA = teamAPlayers.some((t) => t.id === p.id)
-                const inB = teamBPlayers.some((t) => t.id === p.id)
+              {filteredPlayers.map((player) => {
+                const inA = teamAPlayers.some((entry) => entry.id === player.id)
+                const inB = teamBPlayers.some((entry) => entry.id === player.id)
+                const assignmentLabel = inA
+                  ? `${teamALabel} selected`
+                  : inB
+                    ? `${teamBLabel} selected`
+                    : null
 
                 return (
                   <div
-                    key={p.id}
-                    className="flex items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-gradient-to-r from-white to-slate-50 px-3 py-3"
+                    key={player.id}
+                    className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-3 py-2.5"
                   >
-                    <span className="min-w-0 flex-1 truncate text-sm font-medium text-slate-900">
-                      {p.name}
-                    </span>
+                    <div className="min-w-0 flex-1">
+                      <div className="truncate text-sm font-medium text-slate-900">
+                        {player.name}
+                      </div>
+                      {assignmentLabel ? (
+                        <div className="mt-0.5 text-[11px] font-medium text-slate-500">
+                          {assignmentLabel}
+                        </div>
+                      ) : null}
+                    </div>
 
                     <div className="flex gap-2">
                       <button
-                        onClick={() => toggleTeam(p, "A")}
-                        className={`min-w-11 rounded-xl border px-3 py-2 text-xs font-semibold transition ${
+                        type="button"
+                        onClick={() => toggleTeam(player, "A")}
+                        className={`min-w-10 rounded-lg border px-3 py-1.5 text-xs font-semibold transition ${
                           inA
                             ? "border-emerald-600 bg-emerald-600 text-white"
                             : "border-slate-300 bg-white text-slate-700"
@@ -208,8 +290,9 @@ export default function PlayerSelect() {
                       </button>
 
                       <button
-                        onClick={() => toggleTeam(p, "B")}
-                        className={`min-w-11 rounded-xl border px-3 py-2 text-xs font-semibold transition ${
+                        type="button"
+                        onClick={() => toggleTeam(player, "B")}
+                        className={`min-w-10 rounded-lg border px-3 py-1.5 text-xs font-semibold transition ${
                           inB
                             ? "border-blue-600 bg-blue-600 text-white"
                             : "border-slate-300 bg-white text-slate-700"
@@ -230,7 +313,7 @@ export default function PlayerSelect() {
         <div className="mx-auto flex max-w-3xl items-center justify-between gap-3">
           <div className="min-w-0 text-sm text-slate-600">
             <div className="truncate font-medium text-slate-900">
-              {teamA || "Team A"} {teamAPlayers.length} | {teamB || "Team B"} {teamBPlayers.length}
+              {teamALabel} {teamAPlayers.length} | {teamBLabel} {teamBPlayers.length}
             </div>
             <div>{canContinue ? "Teams ready for toss setup" : "Pick at least 2 players per team"}</div>
           </div>
