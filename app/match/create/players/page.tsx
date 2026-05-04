@@ -15,6 +15,7 @@ import { TeamRosterCard } from "@/components/team-roster-card"
 import { Button } from "@/components/ui/button"
 import { Player } from "@/lib/types"
 import { useCreateMatchStore } from "@/store/createMatchStore"
+import { useToast } from "@/components/ToastProvider"
 
 export default function PlayerSelect() {
   const router = useRouter()
@@ -32,7 +33,7 @@ export default function PlayerSelect() {
   const [name, setName] = useState("")
   const [isLoading, setIsLoading] = useState(true)
   const [isAdding, setIsAdding] = useState(false)
-  const [addError, setAddError] = useState("")
+  const { errorToast } = useToast()
 
   const teamALabel = teamA || "Team A"
   const teamBLabel = teamB || "Team B"
@@ -56,7 +57,6 @@ export default function PlayerSelect() {
       return
     }
 
-    setAddError("")
     setIsAdding(true)
 
     try {
@@ -77,7 +77,7 @@ export default function PlayerSelect() {
       setPlayersList((current) => [newPlayer, ...current])
       setName("")
     } catch (err) {
-      setAddError(err instanceof Error ? err.message : "Could not add player.")
+      errorToast(err instanceof Error ? err.message : "Could not add player.")
     } finally {
       setIsAdding(false)
     }
@@ -187,7 +187,6 @@ export default function PlayerSelect() {
               value={name}
               onChange={(e) => {
                 setName(e.target.value)
-                setAddError("")
               }}
               onKeyDown={(e) => {
                 if (e.key === "Enter" && !isAdding) {
@@ -217,11 +216,6 @@ export default function PlayerSelect() {
               <RefreshCw className={isLoading ? "size-4 animate-spin" : "size-4"} />
             </Button>
           </div>
-          {addError ? (
-            <div className="mt-2 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
-              {addError}
-            </div>
-          ) : null}
         </section>
 
         <section className="rounded-[24px] border border-slate-200 bg-white/90 p-3 shadow-sm backdrop-blur">
