@@ -63,6 +63,7 @@ export default function StartMatch() {
     }
 
     setMatch(match)
+    localStorage.removeItem("saved_match")
     router.push("/match/live")
   }
 

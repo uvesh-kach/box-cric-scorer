@@ -9,18 +9,24 @@ import {
   Plus,
   RefreshCw,
   Users,
+  Save,
 } from "lucide-react"
 
 import { TeamRosterCard } from "@/components/team-roster-card"
 import { Button } from "@/components/ui/button"
 import { Player } from "@/lib/types"
 import { useCreateMatchStore } from "@/store/createMatchStore"
+import { useToast } from "@/components/ToastProvider"
 
 export default function PlayerSelect() {
   const router = useRouter()
   const {
+    seriesId,
     teamA,
     teamB,
+    overs,
+    wideExtra,
+    noBallExtra,
     playersA,
     playersB,
     setPlayers,
@@ -32,7 +38,7 @@ export default function PlayerSelect() {
   const [name, setName] = useState("")
   const [isLoading, setIsLoading] = useState(true)
   const [isAdding, setIsAdding] = useState(false)
-  const [addError, setAddError] = useState("")
+  const { errorToast, toast } = useToast()
 
   const teamALabel = teamA || "Team A"
   const teamBLabel = teamB || "Team B"
@@ -56,7 +62,6 @@ export default function PlayerSelect() {
       return
     }
 
-    setAddError("")
     setIsAdding(true)
 
     try {
@@ -77,7 +82,7 @@ export default function PlayerSelect() {
       setPlayersList((current) => [newPlayer, ...current])
       setName("")
     } catch (err) {
-      setAddError(err instanceof Error ? err.message : "Could not add player.")
+      errorToast(err instanceof Error ? err.message : "Could not add player.")
     } finally {
       setIsAdding(false)
     }
@@ -113,6 +118,21 @@ export default function PlayerSelect() {
     setTeamB([...nextB, player])
   }
 
+  const handleSaveMatch = () => {
+    const savedMatch = {
+      seriesId,
+      teamA,
+      teamB,
+      overs,
+      wideExtra,
+      noBallExtra,
+      playersA: teamAPlayers,
+      playersB: teamBPlayers,
+    }
+    localStorage.setItem("saved_match", JSON.stringify(savedMatch))
+    toast("Match details saved locally!", "success")
+  }
+
   const canContinue = teamAPlayers.length >= 2 && teamBPlayers.length >= 2
 
   const filteredPlayers = name.trim()
@@ -130,7 +150,6 @@ export default function PlayerSelect() {
               <Button asChild variant="outline" size="sm" className="mr-2 rounded-xl">
                 <Link href="/match/create">
                   <ArrowLeft className="size-4" />
-                  Match
                 </Link>
               </Button>
 
@@ -139,6 +158,25 @@ export default function PlayerSelect() {
                 Select Players
               </div>
             </div>
+
+            {/* <div className="grid grid-cols-2 gap-2 text-sm">
+              <div className="rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3">
+                <div className="truncate font-semibold text-emerald-900">
+                  {teamA ? `${teamA} (A)` : "Team A"}
+                </div>
+                <div className="mt-1 text-2xl font-semibold text-emerald-700">
+                  {teamAPlayers.length}
+                </div>
+              </div>
+              <div className="rounded-2xl border border-blue-200 bg-blue-50 px-4 py-3">
+                <div className="truncate font-semibold text-blue-900">
+                  {teamB ? `${teamB} (B)` : "Team B"}
+                </div>
+                <div className="mt-1 text-2xl font-semibold text-blue-700">
+                  {teamBPlayers.length}
+                </div>
+              </div>
+            </div> */}
           </div>
         </section>
 
@@ -168,7 +206,6 @@ export default function PlayerSelect() {
               value={name}
               onChange={(e) => {
                 setName(e.target.value)
-                setAddError("")
               }}
               onKeyDown={(e) => {
                 if (e.key === "Enter" && !isAdding) {
@@ -198,11 +235,6 @@ export default function PlayerSelect() {
               <RefreshCw className={isLoading ? "size-4 animate-spin" : "size-4"} />
             </Button>
           </div>
-          {addError ? (
-            <div className="mt-2 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
-              {addError}
-            </div>
-          ) : null}
         </section>
 
         <section className="rounded-[24px] border border-slate-200 bg-white/90 p-3 shadow-sm backdrop-blur">
@@ -244,6 +276,11 @@ export default function PlayerSelect() {
                       <div className="truncate text-sm font-medium text-slate-900">
                         {player.name}
                       </div>
+                      {/* {assignmentLabel ? (
+                        <div className="mt-0.5 text-[11px] font-medium text-slate-500">
+                          {assignmentLabel}
+                        </div>
+                      ) : null} */}
                     </div>
 
                     <div className="flex gap-2">
@@ -280,19 +317,37 @@ export default function PlayerSelect() {
       </div>
 
       <div className="fixed inset-x-0 bottom-0 border-t border-slate-200 bg-white/95 px-3 py-3 backdrop-blur">
-        <div className="mx-auto flex max-w-3xl items-center justify-end gap-3">
-          <Button
-            disabled={!canContinue}
-            onClick={() => {
-              setPlayers("A", teamAPlayers)
-              setPlayers("B", teamBPlayers)
-              router.push("/match/create/start")
-            }}
-            className="h-11 rounded-2xl bg-slate-950 px-5 text-white hover:bg-slate-800"
-          >
-            Start setup
-            <ArrowRight className="size-4" />
-          </Button>
+        <div className="mx-auto flex max-w-3xl items-center justify-between gap-3">
+          <div className="min-w-0 text-sm text-slate-600">
+            <div className="truncate font-medium text-slate-900">
+              {teamALabel} {teamAPlayers.length} | {teamBLabel} {teamBPlayers.length}
+            </div>
+            <div>{canContinue ? "Teams ready for toss setup" : "Pick at least 2 players per team"}</div>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <Button
+              variant="outline"
+              disabled={!canContinue}
+              onClick={handleSaveMatch}
+              className="h-11 rounded-2xl px-4 border-slate-300 text-slate-700 hover:bg-slate-50"
+            >
+              <Save className="size-4 mr-1.5" />
+              Save
+            </Button>
+            <Button
+              disabled={!canContinue}
+              onClick={() => {
+                setPlayers("A", teamAPlayers)
+                setPlayers("B", teamBPlayers)
+                router.push("/match/create/start")
+              }}
+              className="h-11 rounded-2xl bg-slate-950 px-5 text-white hover:bg-slate-800"
+            >
+              Start setup
+              <ArrowRight className="size-4 ml-1.5" />
+            </Button>
+          </div>
         </div>
       </div>
     </div>
