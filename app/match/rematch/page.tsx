@@ -8,6 +8,7 @@ import { TeamRosterCard } from "@/components/team-roster-card"
 import { Player } from "@/lib/types"
 import { useCreateMatchStore } from "@/store/createMatchStore"
 import { useMatchStore } from "@/store/matchStore"
+import { useToast } from "@/components/ToastProvider"
 
 export default function RematchPage() {
   const router = useRouter()
@@ -18,7 +19,7 @@ export default function RematchPage() {
   const [name, setName] = useState("")
   const [isAdding, setIsAdding] = useState(false)
   const [isLoading, setIsLoading] = useState(true)
-  const [addError, setAddError] = useState("")
+  const { errorToast } = useToast()
 
   const teamALabel = create.teamA || "Team A"
   const teamBLabel = create.teamB || "Team B"
@@ -55,7 +56,6 @@ export default function RematchPage() {
       return
     }
 
-    setAddError("")
     setIsAdding(true)
 
     try {
@@ -74,7 +74,7 @@ export default function RematchPage() {
       setPlayersList((current) => [newPlayer, ...current])
       setName("")
     } catch (err) {
-      setAddError(err instanceof Error ? err.message : "Could not add player.")
+      errorToast(err instanceof Error ? err.message : "Could not add player.")
     } finally {
       setIsAdding(false)
     }
@@ -230,7 +230,6 @@ export default function RematchPage() {
               value={name}
               onChange={(e) => {
                 setName(e.target.value)
-                setAddError("")
               }}
               onKeyDown={(e) => {
                 if (e.key === "Enter" && !isAdding) {
@@ -253,11 +252,6 @@ export default function RematchPage() {
               )}
             </button>
           </div>
-          {addError ? (
-            <div className="mt-2 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
-              {addError}
-            </div>
-          ) : null}
         </section>
 
         <section className="rounded-[24px] border border-slate-200 bg-white/90 p-3 shadow-sm backdrop-blur">

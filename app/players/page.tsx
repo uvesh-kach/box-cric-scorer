@@ -14,6 +14,7 @@ import {
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import type { Player } from "@/lib/types"
+import { useToast } from "@/components/ToastProvider"
 
 type SaveState = "idle" | "adding" | "editing" | "removing"
 
@@ -25,11 +26,10 @@ export default function PlayersPage() {
   const [isLoadingPlayers, setIsLoadingPlayers] = useState(true)
   const [activePlayerId, setActivePlayerId] = useState<string | null>(null)
   const [saveState, setSaveState] = useState<SaveState>("idle")
-  const [error, setError] = useState("")
+  const { errorToast } = useToast()
 
   const fetchPlayers = async () => {
     setIsLoadingPlayers(true)
-    setError("")
 
     try {
       const res = await fetch("/api/players", { cache: "no-store" })
@@ -41,7 +41,7 @@ export default function PlayersPage() {
       const data = (await res.json()) as Player[]
       setPlayers(data)
     } catch {
-      setError("Could not load players right now.")
+      errorToast("Could not load players right now.")
     } finally {
       setIsLoadingPlayers(false)
     }
@@ -66,11 +66,10 @@ export default function PlayersPage() {
     const trimmedName = quickName.trim()
 
     if (!trimmedName) {
-      setError("Enter a player name first.")
+      errorToast("Enter a player name first.")
       return
     }
 
-    setError("")
     setSaveState("adding")
 
     try {
@@ -91,14 +90,13 @@ export default function PlayersPage() {
       setPlayers((current) => [newPlayer, ...current])
       setQuickName("")
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not add player.")
+      errorToast(err instanceof Error ? err.message : "Could not add player.")
     } finally {
       setSaveState("idle")
     }
   }
 
   const startEditing = (player: Player) => {
-    setError("")
     setEditingId(player.id)
     setDraftName(player.name)
   }
@@ -113,11 +111,10 @@ export default function PlayersPage() {
     const trimmedName = draftName.trim()
 
     if (!trimmedName) {
-      setError("Player name cannot be empty.")
+      errorToast("Player name cannot be empty.")
       return
     }
 
-    setError("")
     setActivePlayerId(playerId)
     setSaveState("editing")
 
@@ -144,14 +141,13 @@ export default function PlayersPage() {
       setEditingId(null)
       setDraftName("")
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not update player.")
+      errorToast(err instanceof Error ? err.message : "Could not update player.")
     } finally {
       resetRowState()
     }
   }
 
   const removePlayer = async (playerId: string) => {
-    setError("")
     setActivePlayerId(playerId)
     setSaveState("removing")
 
@@ -172,7 +168,7 @@ export default function PlayersPage() {
         setDraftName("")
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not remove player.")
+      errorToast(err instanceof Error ? err.message : "Could not remove player.")
     } finally {
       resetRowState()
     }
@@ -224,12 +220,6 @@ export default function PlayersPage() {
               )}
             </Button>
           </div>
-
-          {error ? (
-            <div className="mt-3 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
-              {error}
-            </div>
-          ) : null}
         </section>
 
         <section className="rounded-3xl border border-slate-200 bg-white/90 p-3 shadow-sm backdrop-blur">
