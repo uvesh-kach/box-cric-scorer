@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from "react"
 import { useRouter } from "next/navigation"
-import { BallEvent, Player, WicketType, MatchState } from "@/lib/types"
+import { CircleDot, RotateCcw, Settings2, UserCheck } from "lucide-react"
+import { BallEvent, Player, WicketType } from "@/lib/types"
 import { useMatchStore } from "@/store/matchStore"
 import {
   BALLS_PER_OVER,
@@ -32,6 +33,7 @@ export default function LiveMatch() {
     undoWicketSnapshot,
     swapStrike,
     startNextInnings,
+    changeLiveOvers,
     reselectOpeners,
     closeCurrentInnings,
   } = useMatchStore()
@@ -43,22 +45,17 @@ export default function LiveMatch() {
     useState<WicketType>("bowled")
   const [dismissedBatterId, setDismissedBatterId] = useState("")
   const [fielderId, setFielderId] = useState("")
-  const [seriesLeadText, setSeriesLeadText] = useState("")
   const [showAllOversDialog, setShowAllOversDialog] = useState(false)
   const [showReselectOpenersDialog, setShowReselectOpenersDialog] = useState(false)
+  const [showNextInningsSetupDialog, setShowNextInningsSetupDialog] = useState(false)
+  const [showChangeConfigDialog, setShowChangeConfigDialog] = useState(false)
+  const [configOvers, setConfigOvers] = useState("")
+  const [configWideExtra, setConfigWideExtra] = useState(false)
+  const [configNoBallExtra, setConfigNoBallExtra] = useState(false)
 
   useEffect(() => {
     hydrateMatch()
   }, [hydrateMatch])
-
-  useEffect(() => {
-    if (!match) return
-
-    const completedMatches = loadCompletedMatches()
-    const standing = calculateSeriesStanding(match, completedMatches)
-    const leadText = getSeriesLeadText(standing)
-    setSeriesLeadText(leadText)
-  }, [match])
 
   useEffect(() => {
     if (
@@ -86,6 +83,9 @@ export default function LiveMatch() {
   const waitingForNextBowler = match.pendingBowlerChange
   const scoreText = `${match.score}/${match.wickets}`
   const overText = `${match.overs}.${match.balls} / ${match.oversPerInnings}`
+  const seriesLeadText = getSeriesLeadText(
+    calculateSeriesStanding(match, loadCompletedMatches())
+  )
   const displayedOverNumber =
     inningsClosed && match.balls === 0 && match.overs > 0
       ? match.overs
@@ -143,17 +143,30 @@ export default function LiveMatch() {
   const canUndoBall = history.length > 0
   const canReselectBatter = Boolean(reselectBatterSnapshot) && !waitingForNextBatter
   const canReselectBowler = Boolean(reselectBowlerSnapshot) && !waitingForNextBowler && !waitingForNextBatter
-  // Show only after batter is selected (otherwise undoLastBall already handles it), and only in the innings it happened.
-  // Because events are cleared per innings, history.length === 0 checking works, but we also ensure no events have passed just to be safe.
-  const canUndoWicket = Boolean(undoWicketSnapshot) && !waitingForNextBatter && history.length === 0 && match.events.length === 0
+  // The snapshot is cleared on the next scored ball, so its presence means the wicket is still safe to revert.
+  const canUndoWicket =
+    Boolean(undoWicketSnapshot) && (!waitingForNextBatter || inningsBreak)
+  const canChangeLiveConfig =
+    match.currentInnings === 1 &&
+    (match.status === "live" || match.status === "innings_break")
+  const configOversNumber = Number(configOvers)
+  const minimumConfigOvers =
+    match.status === "live" ? match.overs + 1 : match.oversPerInnings + 1
+  const configOversIsValid =
+    Number.isInteger(configOversNumber) &&
+    configOversNumber >= minimumConfigOvers
+  const configOversError =
+    showChangeConfigDialog && !configOversIsValid
+      ? match.status === "live"
+        ? `Overs must be at least ${minimumConfigOvers}.`
+        : `Overs must be greater than ${match.oversPerInnings}.`
+      : ""
+  const canSaveConfig = canChangeLiveConfig && configOversIsValid
 
   const canReselectOpeners = match.currentInnings === 2 && match.status === "live" && match.events.length === 0;
 
   const previousOverNumber = displayedOverNumber - 1
-  const previousOverEvents = previousOverNumber > 0 ? getEventsForOver(match.events, previousOverNumber) : []
-  const previousOverBowlerId = previousOverEvents.length > 0 ? previousOverEvents[0].bowledById : null
   const allMatchPlayers = [...match.playersA, ...match.playersB]
-  const previousOverBowler = previousOverBowlerId ? allMatchPlayers.find(p => p.id === previousOverBowlerId)?.name : ""
 
   const allPreviousOversData = Array.from({ length: previousOverNumber }, (_, i) => i + 1).reverse().map(overNum => {
     const evts = getEventsForOver(match.events, overNum)
@@ -265,6 +278,29 @@ export default function LiveMatch() {
     setNextInningsNonStrikerId("")
     setNextInningsBowlerId("")
     setShowReselectOpenersDialog(false)
+    setShowNextInningsSetupDialog(false)
+  }
+
+  const openChangeConfigDialog = () => {
+    setConfigOvers(
+      String(
+        match.status === "live"
+          ? match.oversPerInnings
+          : match.oversPerInnings + 1
+      )
+    )
+    setConfigWideExtra(match.wideExtra)
+    setConfigNoBallExtra(match.noBallExtra)
+    setShowChangeConfigDialog(true)
+  }
+
+  const handleSaveConfig = () => {
+    if (!canSaveConfig) {
+      return
+    }
+
+    changeLiveOvers(configOversNumber)
+    setShowChangeConfigDialog(false)
   }
 
   const completedOversForCrr = match.overs + match.balls / 6
@@ -479,30 +515,43 @@ export default function LiveMatch() {
           </button>
         </div>
 
+        {canChangeLiveConfig && (
+          <button
+            onClick={openChangeConfigDialog}
+            className="flex w-full items-center justify-center gap-2 rounded-2xl border border-slate-300 bg-white/90 px-4 py-3 text-sm font-medium text-slate-800 shadow-sm backdrop-blur"
+          >
+            <Settings2 className="size-4" />
+            Change Config
+          </button>
+        )}
+
         {canReselectBatter && (
           <button
             onClick={reselectBatter}
-            className="w-full rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm font-medium text-amber-800 shadow-sm backdrop-blur"
+            className="flex w-full items-center justify-center gap-2 rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm font-medium text-amber-800 shadow-sm backdrop-blur"
           >
-            ↩ Reselect batsman
+            <UserCheck className="size-4" />
+            Reselect batsman
           </button>
         )}
 
         {canReselectBowler && (
           <button
             onClick={reselectBowler}
-            className="w-full rounded-2xl border border-blue-300 bg-blue-50 px-4 py-3 text-sm font-medium text-blue-800 shadow-sm backdrop-blur"
+            className="flex w-full items-center justify-center gap-2 rounded-2xl border border-blue-300 bg-blue-50 px-4 py-3 text-sm font-medium text-blue-800 shadow-sm backdrop-blur"
           >
-            ↩ Reselect bowler
+            <CircleDot className="size-4" />
+            Reselect bowler
           </button>
         )}
 
         {canUndoWicket && (
           <button
             onClick={undoWicket}
-            className="w-full rounded-2xl border border-red-300 bg-red-50 px-4 py-3 text-sm font-medium text-red-700 shadow-sm backdrop-blur"
+            className="flex w-full items-center justify-center gap-2 rounded-2xl border border-red-300 bg-red-50 px-4 py-3 text-sm font-medium text-red-700 shadow-sm backdrop-blur"
           >
-            ↩ Undo wicket
+            <RotateCcw className="size-4" />
+            Undo wicket
           </button>
         )}
 
@@ -699,15 +748,86 @@ export default function LiveMatch() {
         </div>
       )}
 
-      {(inningsBreak || showReselectOpenersDialog) && (
+      {inningsBreak && !showNextInningsSetupDialog && !showChangeConfigDialog && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-3">
+          <div className="w-full max-w-lg rounded-2xl bg-white p-4 shadow-xl">
+            <div className="text-base font-semibold">Innings summary</div>
+            <div className="mt-1 text-sm text-gray-600">
+              {getTeamLabel(match, match.battingTeam)} finished at {scoreText} in{" "}
+              {match.overs}.{match.balls} overs.
+            </div>
+
+            <div className="mt-4 grid grid-cols-3 gap-2 rounded-2xl border border-slate-200 bg-slate-50 p-3 text-center">
+              <div>
+                <div className="text-[11px] uppercase tracking-[0.18em] text-slate-500">
+                  Runs
+                </div>
+                <div className="mt-1 text-lg font-semibold text-slate-950">
+                  {match.score}
+                </div>
+              </div>
+              <div>
+                <div className="text-[11px] uppercase tracking-[0.18em] text-slate-500">
+                  Wickets
+                </div>
+                <div className="mt-1 text-lg font-semibold text-slate-950">
+                  {match.wickets}
+                </div>
+              </div>
+              <div>
+                <div className="text-[11px] uppercase tracking-[0.18em] text-slate-500">
+                  Target
+                </div>
+                <div className="mt-1 text-lg font-semibold text-slate-950">
+                  {match.target}
+                </div>
+              </div>
+            </div>
+
+            <div className="mt-4 grid gap-2">
+              <button
+                onClick={() => setShowNextInningsSetupDialog(true)}
+                className="w-full rounded-xl border bg-slate-900 px-4 py-3 text-sm font-medium text-white"
+              >
+                Start New Innings
+              </button>
+              <button
+                onClick={openChangeConfigDialog}
+                className="w-full rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm font-medium text-amber-900"
+              >
+                Change Overs
+              </button>
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  onClick={undoLastBall}
+                  disabled={!canUndoBall}
+                  className="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm font-medium disabled:opacity-50"
+                >
+                  Undo Last Ball
+                </button>
+                <button
+                  onClick={undoWicket}
+                  disabled={!canUndoWicket}
+                  className="flex w-full items-center justify-center gap-2 rounded-xl border border-red-300 bg-red-50 px-4 py-3 text-sm font-medium text-red-700 disabled:opacity-50"
+                >
+                  <RotateCcw className="size-4" />
+                  Undo Last Wicket
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {(showNextInningsSetupDialog || showReselectOpenersDialog) && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-3">
           <div className="flex max-h-[85vh] w-full max-w-lg flex-col overflow-hidden rounded-2xl bg-white shadow-xl">
             <div className="flex justify-between items-center border-b px-4 py-4">
               <div>
                 <div className="text-base font-semibold">
-                  {inningsBreak ? "Start next innings" : "Reselect openers"}
+                  {showNextInningsSetupDialog ? "Start next innings" : "Reselect openers"}
                 </div>
-                {inningsBreak && (
+                {showNextInningsSetupDialog && (
                   <div className="mt-1 text-sm text-gray-600">
                     Target: {match.target} |{" "}
                     {getTeamLabel(match, nextInningsBattingTeam)} need{" "}
@@ -785,7 +905,7 @@ export default function LiveMatch() {
             </div>
 
             <div className="border-t bg-white px-4 py-4">
-              {inningsBreak && (
+              {showNextInningsSetupDialog && (
                 <div className="mb-3 text-xs text-gray-500">
                   Select striker, non-striker, and opening bowler to continue.
                 </div>
@@ -795,7 +915,91 @@ export default function LiveMatch() {
                 disabled={!canStartNextInnings}
                 className="w-full rounded-xl border bg-slate-900 px-4 py-3 text-sm font-medium text-white disabled:opacity-50"
               >
-                {inningsBreak ? "Start innings 2" : "Confirm reselection"}
+                {showNextInningsSetupDialog ? "Start innings 2" : "Confirm reselection"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {showChangeConfigDialog && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-3">
+          <div className="w-full max-w-md rounded-2xl bg-white p-4 shadow-xl">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <div className="text-base font-semibold">Change Config</div>
+                <div className="mt-1 text-sm text-gray-600">
+                  Overs can be changed while the first innings is active.
+                </div>
+              </div>
+              <button
+                onClick={() => setShowChangeConfigDialog(false)}
+                className="rounded-full p-2 hover:bg-slate-100 flex items-center justify-center transition-colors"
+                aria-label="Close"
+              >
+                x
+              </button>
+            </div>
+
+            <div className="mt-4 space-y-3">
+              <label className="block space-y-2">
+                <span className="text-sm font-medium text-slate-700">
+                  Overs per innings
+                </span>
+                <input
+                  type="number"
+                  min={minimumConfigOvers}
+                  value={configOvers}
+                  onChange={(event) => setConfigOvers(event.target.value)}
+                  className="h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm outline-none transition focus:border-amber-500"
+                />
+                {configOversError && (
+                  <span className="block text-xs font-medium text-red-600">
+                    {configOversError}
+                  </span>
+                )}
+              </label>
+
+              <label className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-700">
+                <input
+                  type="checkbox"
+                  checked={configWideExtra}
+                  onChange={(event) => setConfigWideExtra(event.target.checked)}
+                  className="size-4 rounded"
+                />
+                <span className="min-w-0 flex-1">Wide gives extra run</span>
+                <span className="shrink-0 text-[11px] uppercase tracking-[0.18em] text-slate-400">
+                  UI only
+                </span>
+              </label>
+
+              <label className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-700">
+                <input
+                  type="checkbox"
+                  checked={configNoBallExtra}
+                  onChange={(event) => setConfigNoBallExtra(event.target.checked)}
+                  className="size-4 rounded"
+                />
+                <span className="min-w-0 flex-1">No ball gives extra run</span>
+                <span className="shrink-0 text-[11px] uppercase tracking-[0.18em] text-slate-400">
+                  UI only
+                </span>
+              </label>
+            </div>
+
+            <div className="mt-5 flex gap-2">
+              <button
+                onClick={() => setShowChangeConfigDialog(false)}
+                className="flex-1 rounded-xl border border-slate-300 px-4 py-3 text-sm font-medium"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={handleSaveConfig}
+                disabled={!canSaveConfig}
+                className="flex-1 rounded-xl border bg-slate-900 px-4 py-3 text-sm font-medium text-white disabled:opacity-50"
+              >
+                Save Config
               </button>
             </div>
           </div>

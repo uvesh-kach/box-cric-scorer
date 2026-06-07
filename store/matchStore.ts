@@ -33,6 +33,7 @@ type Store = {
     nonStriker: Player
     bowler: Player
   }) => void
+  changeLiveOvers: (oversPerInnings: number) => void
   reselectOpeners: (setup: {
     striker: Player
     nonStriker: Player
@@ -273,6 +274,49 @@ export const useMatchStore = create<Store>((set, get) => ({
     saveMatch(updated)
   },
 
+  changeLiveOvers: (oversPerInnings) => {
+    const current = get().match
+    const minimumOvers =
+      current?.status === "live"
+        ? current.overs + 1
+        : (current?.oversPerInnings ?? 0) + 1
+
+    if (
+      !current ||
+      current.currentInnings !== 1 ||
+      (current.status !== "live" && current.status !== "innings_break") ||
+      !Number.isInteger(oversPerInnings) ||
+      oversPerInnings < minimumOvers
+    ) {
+      return
+    }
+
+    const resumesFromBreak = current.status === "innings_break"
+    const updated: MatchState = {
+      ...current,
+      oversPerInnings,
+      firstInningsScore: resumesFromBreak ? null : current.firstInningsScore,
+      target: resumesFromBreak ? null : current.target,
+      pendingBatterSlot: current.pendingBatterSlot,
+      pendingBowlerChange: resumesFromBreak
+        ? current.balls === 0 && current.events.length > 0
+        : current.pendingBowlerChange,
+      inningsHistory: resumesFromBreak
+        ? (current.inningsHistory ?? []).filter(
+            (entry) => entry.inningsNumber !== current.currentInnings
+          )
+        : current.inningsHistory,
+      status: "live",
+    }
+
+    set({
+      match: updated,
+      reselectBatterSnapshot: null,
+      reselectBowlerSnapshot: null,
+    })
+    saveMatch(updated)
+  },
+
   reselectOpeners: ({ striker, nonStriker, bowler }) => {
     const current = get().match
     // Only allow if match is actively in early 2nd innings
@@ -326,7 +370,7 @@ export const useMatchStore = create<Store>((set, get) => ({
             status: "completed",
           }
 
-    set({ match: updated, history: [] })
+    set({ match: updated })
     saveMatch(updated)
   },
 
