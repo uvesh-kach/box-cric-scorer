@@ -316,7 +316,7 @@ export default function LiveMatch() {
                )}
             </div>
 
-            <div className="rounded-3xl border bg-white/90 p-3 text-sm shadow-sm backdrop-blur">
+            <div className="rounded-3xl border bg-white/90 p-3 text-xs shadow-sm backdrop-blur">
                <div className="flex items-start gap-3">
                   <div className="min-w-0 flex-1 space-y-1">
                      {battingRows.map((player) => {
@@ -326,16 +326,18 @@ export default function LiveMatch() {
                         return (
                            <div
                               key={player.id}
-                              className={`flex items-baseline justify-between ${isStriker ? "font-bold" : "font-medium"}`}
-                              style={{ width: "6.5rem" }}
+                              className={`flex relative items-baseline justify-between ${isStriker ? "font-bold" : "font-medium"}`}
+                              style={{ width: "8rem" }}
                            >
-                              <span className="truncate">
+                              <span className="truncate mr-2">
                                  {player.name}
-                                 {isStriker ? " *" : ""}
+                        
                               </span>
-                              <span className="shrink-0 text-xs sm:text-sm">
+                              <span className="shrink-0 ">
                                  {stats.runs} ({stats.balls})
                               </span>
+                              <span className="absolute" style={{right: "-8px"}}>{isStriker ? " *" : ""}</span>
+                              
                            </div>
                         );
                      })}
@@ -629,8 +631,8 @@ export default function LiveMatch() {
                      Over complete. Choose a bowler from the fielding team to start the next over.
                   </div>
 
-                  <div className="mt-4 grid max-h-80 gap-2 overflow-y-auto">
-                     <div className="grid grid-cols-[minmax(0,2fr)_2.2rem_2.2rem_2.2rem_4rem] gap-2 rounded-xl bg-slate-50 px-3 py-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-500">
+                  <div className="mt-4 grid max-h-90 gap-2 overflow-y-auto">
+                     <div className="grid grid-cols-[minmax(0,2fr)_2.2rem_2.2rem_2.2rem_3.6rem] gap-2 rounded-xl bg-slate-50 px-3 py-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-500">
                         <div>Bowler</div>
                         <div className="text-right">O</div>
                         <div className="text-right">R</div>
@@ -645,7 +647,7 @@ export default function LiveMatch() {
                               key={player.id}
                               onClick={() => selectNextBowler(player)}
                               disabled={isCurrentBowler}
-                              className={`grid grid-cols-[minmax(0,2fr)_2.2rem_2.2rem_2.2rem_4rem] gap-2 rounded-xl border px-3 py-3 text-left text-sm ${
+                              className={`grid grid-cols-[minmax(0,2fr)_2.2rem_2.2rem_2.2rem_3.6rem] gap-2 rounded-xl border px-3 py-3 text-left text-sm ${
                                  isCurrentBowler
                                     ? "cursor-not-allowed border-slate-200 bg-slate-100 text-slate-400"
                                     : "border-blue-200 bg-blue-50 text-slate-900"                                                                                               
