@@ -157,11 +157,10 @@ function InningsScorecard({ match, innings }: { match: MatchState; innings: Inni
           {scorecard.batting.map((entry) => (
             <div
               key={entry.player.id}
-              className="grid grid-cols-[minmax(0,1.5fr)_4.5rem_4.5rem_4rem] gap-2 rounded-xl border px-3 py-3 text-sm"
+              className="grid grid-cols-[minmax(0,1.5fr)_4.5rem_4.5rem_4rem] gap-x-2 gap-y-1 rounded-xl border px-3 py-3 text-sm"
             >
-              <div className="min-w-0">
-                <div className="truncate font-medium">{entry.player.name}</div>
-                <div className="text-xs text-slate-500">{entry.dismissal}</div>
+              <div className="min-w-0 font-medium truncate">
+                {entry.player.name}
               </div>
               <div className="text-right font-semibold">
                 {entry.runs}({entry.balls})
@@ -170,6 +169,11 @@ function InningsScorecard({ match, innings }: { match: MatchState; innings: Inni
                 {entry.fours}/{entry.sixes}
               </div>
               <div className="text-right font-semibold">{formatStrikeRate(entry.runs, entry.balls)}</div>
+              {entry.dismissal && (
+                <div className="col-span-4 text-xs text-slate-500 mt-0.5">
+                  {entry.dismissal}
+                </div>
+              )}
             </div>
           ))}
         </div>

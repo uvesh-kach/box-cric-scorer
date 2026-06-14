@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react"
 import { useRouter } from "next/navigation"
+import { Trophy } from "lucide-react"
 import { useMatchStore } from "@/store/matchStore"
 import { useCreateMatchStore } from "@/store/createMatchStore"
 import { clearMatch, saveCompletedMatch, loadCompletedMatches } from "@/lib/storage"
@@ -100,8 +101,9 @@ export default function MatchSummaryPage() {
             {match.status === "completed" && isSeriesMatch() ? (
               <button
                 onClick={handleEndSeries}
-                className="rounded-xl border bg-slate-900 px-4 py-3 text-sm font-medium text-white"
+                className="flex items-center justify-center gap-2 rounded-xl border bg-slate-900 px-4 py-3 text-sm font-medium text-white shadow-sm hover:bg-slate-800 active:scale-[0.98] transition-all"
               >
+                <Trophy className="size-4 text-amber-400" />
                 End Series
               </button>
             ) : match.status === "completed" ? (
