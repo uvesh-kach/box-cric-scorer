@@ -276,15 +276,22 @@ export const useMatchStore = create<Store>((set, get) => ({
 
   changeLiveOvers: (oversPerInnings) => {
     const current = get().match
+    if (!current) {
+      return
+    }
+
+    const battingPlayers = current.battingTeam === "A" ? current.playersA : current.playersB
+    const isAllOut = current.wickets >= battingPlayers.length - 1
+
     const minimumOvers =
-      current?.status === "live"
+      current.status === "live"
         ? current.overs + 1
-        : (current?.oversPerInnings ?? 0) + 1
+        : current.oversPerInnings + 1
 
     if (
-      !current ||
       current.currentInnings !== 1 ||
       (current.status !== "live" && current.status !== "innings_break") ||
+      isAllOut ||
       !Number.isInteger(oversPerInnings) ||
       oversPerInnings < minimumOvers
     ) {

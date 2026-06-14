@@ -1,8 +1,8 @@
 "use client"
 
-import { useEffect, useMemo, useState } from "react"
+import { useEffect, useMemo, useState, type ReactNode } from "react"
 import { useParams, useRouter } from "next/navigation"
-import { Target, CircleDot, Zap, Trophy, Swords, BarChart3, Home, History, ArrowRight } from "lucide-react"
+import { Target, CircleDot, Zap, Trophy, Swords, BarChart3, Home, History, ArrowRight, Crown, Medal, Star } from "lucide-react"
 import { loadCompletedMatches } from "@/lib/storage"
 import { getMatchResultSummary, getInningsRecords } from "@/lib/match-summary"
 import { calculateSeriesStanding } from "@/lib/series"
@@ -14,13 +14,40 @@ import {
   wicketCountsForBowler,
 } from "@/lib/match-engine"
 
-type Tab = "matches" | "stats"
+type Tab = "stars" | "matches" | "stats"
+
+type SeriesBattingStat = {
+  player: Player
+  teamName: string
+  matches: number
+  runs: number
+  balls: number
+  sixes: number
+}
+
+type SeriesBowlingStat = {
+  player: Player
+  teamName: string
+  matches: number
+  balls: number
+  runs: number
+  wickets: number
+}
+
+type SeriesStarEntry = {
+  player: Player
+  teamName: string
+  matches: number
+  value: string
+  label: string
+  detail: string
+}
 
 export default function SeriesSummaryPage() {
   const params = useParams()
   const router = useRouter()
   const seriesId = params.seriesId as string
-  const [activeTab, setActiveTab] = useState<Tab>("matches")
+  const [activeTab, setActiveTab] = useState<Tab>("stars")
   const [seriesMatches, setSeriesMatches] = useState<MatchState[]>([])
   const [isLoading, setIsLoading] = useState(true)
 
@@ -58,8 +85,9 @@ export default function SeriesSummaryPage() {
             <div className="mt-2 h-4 w-24 rounded-lg bg-slate-100" />
           </div>
           {/* Tab skeleton */}
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-3 gap-2">
             <div className="h-11 rounded-xl bg-slate-200 animate-pulse" />
+            <div className="h-11 rounded-xl bg-white border animate-pulse" />
             <div className="h-11 rounded-xl bg-white border animate-pulse" />
           </div>
           {/* Card skeletons */}
@@ -164,6 +192,17 @@ export default function SeriesSummaryPage() {
         {/* Tab Controller (Pill Segment selector) */}
         <div className="bg-slate-100/80 p-1 rounded-2xl flex border border-slate-200/50 shadow-inner">
           <button
+            onClick={() => setActiveTab("stars")}
+            className={`flex-1 flex items-center justify-center gap-2 rounded-xl py-2.5 text-sm font-semibold transition-all duration-200 ${
+              activeTab === "stars"
+                ? "bg-white text-slate-900 shadow-md scale-[1.01]"
+                : "text-slate-600 hover:text-slate-900 hover:bg-white/40"
+            }`}
+          >
+            <Star className="size-4" />
+            <span>Series Stars</span>
+          </button>
+          <button
             onClick={() => setActiveTab("matches")}
             className={`flex-1 flex items-center justify-center gap-2 rounded-xl py-2.5 text-sm font-semibold transition-all duration-200 ${
               activeTab === "matches"
@@ -186,11 +225,13 @@ export default function SeriesSummaryPage() {
             }`}
           >
             <BarChart3 className="size-4" />
-            <span>Stats Leaderboard</span>
+            <span>Stats</span>
           </button>
         </div>
 
         {/* Tab Content */}
+        {activeTab === "stars" && <StarsTab matches={seriesMatches} />}
+
         {activeTab === "matches" && (
           <MatchesTab matches={seriesMatches} router={router} />
         )}
@@ -217,6 +258,144 @@ export default function SeriesSummaryPage() {
           </button>
         </div>
       </div>
+    </div>
+  )
+}
+
+function StarsTab({ matches }: { matches: MatchState[] }) {
+  const stats = useMemo(() => calculateSeriesStats(matches), [matches])
+  const topRunScorer = stats.mostRuns[0] ?? null
+  const topWicketTaker = stats.mostWickets[0] ?? null
+
+  return (
+    <div className="space-y-4">
+      <div className="relative overflow-hidden rounded-[28px] border border-amber-300/80 bg-gradient-to-br from-amber-50 via-white to-orange-50 p-5 shadow-md">
+        <Crown className="absolute -right-5 -top-5 size-28 rotate-12 text-amber-200/60 pointer-events-none" />
+        <div className="relative">
+          <div className="inline-flex items-center gap-1.5 rounded-full border border-amber-300 bg-amber-100/80 px-3 py-1 text-[10px] font-black uppercase tracking-widest text-amber-800">
+            <Crown className="size-3.5" />
+            Player of the Series
+          </div>
+
+          {stats.playerOfSeries ? (
+            <div className="mt-5 flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
+              <div className="min-w-0">
+                <div className="truncate text-3xl font-black tracking-tight text-slate-950">
+                  {stats.playerOfSeries.player.name}
+                </div>
+                <div className="mt-1 text-sm font-semibold text-slate-600">
+                  {stats.playerOfSeries.teamName}
+                </div>
+                <div className="mt-4 inline-flex items-center gap-2 rounded-xl bg-white/80 px-3 py-2 text-xs font-bold text-slate-700 ring-1 ring-amber-200">
+                  <Medal className="size-4 text-amber-600" />
+                  <span>{stats.playerOfSeries.detail}</span>
+                </div>
+              </div>
+
+              <div className="rounded-2xl bg-slate-950 px-5 py-4 text-right text-white shadow-lg">
+                <div className="text-[10px] font-bold uppercase tracking-widest text-amber-300">
+                  {stats.playerOfSeries.label}
+                </div>
+                <div className="mt-1 text-3xl font-black">{stats.playerOfSeries.value}</div>
+                <div className="mt-1 text-xs font-semibold text-slate-300">
+                  {stats.playerOfSeries.matches} {stats.playerOfSeries.matches === 1 ? "match" : "matches"}
+                </div>
+              </div>
+            </div>
+          ) : (
+            <div className="mt-5 rounded-2xl border border-dashed border-amber-300 bg-white/70 p-5 text-sm font-semibold text-slate-500">
+              No series performance data available yet.
+            </div>
+          )}
+        </div>
+      </div>
+
+      <div className="grid gap-3 sm:grid-cols-2">
+        <SeriesStarCard
+          title="Run Machine"
+          icon={<Target className="size-5" />}
+          iconClassName="bg-rose-100 text-rose-600"
+          entry={
+            topRunScorer
+              ? {
+                  player: topRunScorer.player,
+                  teamName: topRunScorer.teamName,
+                  matches: topRunScorer.matches,
+                  value: `${topRunScorer.runs}`,
+                  label: "runs",
+                  detail: `${formatStrikeRate(topRunScorer.runs, topRunScorer.balls)} strike rate`,
+                }
+              : null
+          }
+        />
+        <SeriesStarCard
+          title="Wicket Hunter"
+          icon={<CircleDot className="size-5" />}
+          iconClassName="bg-sky-100 text-sky-600"
+          entry={
+            topWicketTaker
+              ? {
+                  player: topWicketTaker.player,
+                  teamName: topWicketTaker.teamName,
+                  matches: topWicketTaker.matches,
+                  value: `${topWicketTaker.wickets}`,
+                  label: "wickets",
+                  detail: `${formatEconomy(topWicketTaker.balls, topWicketTaker.runs)} economy`,
+                }
+              : null
+          }
+        />
+      </div>
+    </div>
+  )
+}
+
+function SeriesStarCard({
+  title,
+  icon,
+  iconClassName,
+  entry,
+}: {
+  title: string
+  icon: ReactNode
+  iconClassName: string
+  entry: SeriesStarEntry | null
+}) {
+  return (
+    <div className="rounded-3xl border border-slate-200/70 bg-white/95 p-5 shadow-sm backdrop-blur">
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <div className="text-xs font-black uppercase tracking-widest text-slate-400">{title}</div>
+          {entry ? (
+            <>
+              <div className="mt-3 truncate text-xl font-black text-slate-950">{entry.player.name}</div>
+              <div className="mt-1 truncate text-sm font-semibold text-slate-500">{entry.teamName}</div>
+            </>
+          ) : (
+            <div className="mt-3 text-sm font-semibold text-slate-500">No data available</div>
+          )}
+        </div>
+        <div className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl ${iconClassName}`}>
+          {icon}
+        </div>
+      </div>
+
+      {entry && (
+        <div className="mt-5 flex items-end justify-between gap-3 rounded-2xl bg-slate-50 px-4 py-3">
+          <div>
+            <div className="text-[10px] font-black uppercase tracking-widest text-slate-400">
+              {entry.label}
+            </div>
+            <div className="mt-0.5 text-3xl font-black text-slate-950">{entry.value}</div>
+          </div>
+          <div className="text-right text-xs font-bold text-slate-500">
+            <div>{entry.detail}</div>
+            <div className="mt-1">
+              {entry.matches} {entry.matches === 1 ? "match" : "matches"}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }
@@ -447,29 +626,9 @@ function StatsTab({ matches }: { matches: MatchState[] }) {
 }
 
 function calculateSeriesStats(matches: MatchState[]) {
-  const battingStats = new Map<
-    string,
-    {
-      player: Player
-      teamName: string
-      matches: number
-      runs: number
-      balls: number
-      sixes: number
-    }
-  >()
+  const battingStats = new Map<string, SeriesBattingStat>()
 
-  const bowlingStats = new Map<
-    string,
-    {
-      player: Player
-      teamName: string
-      matches: number
-      balls: number
-      runs: number
-      wickets: number
-    }
-  >()
+  const bowlingStats = new Map<string, SeriesBowlingStat>()
 
   const playerMatchCount = new Map<string, number>()
 
@@ -585,7 +744,68 @@ function calculateSeriesStats(matches: MatchState[]) {
     .sort((a, b) => b.sixes - a.sixes)
     .slice(0, 5)
 
-  return { mostRuns, mostWickets, mostSixes }
+  const playerOfSeries = calculateProvisionalPlayerOfSeries(battingStats, bowlingStats)
+
+  return { mostRuns, mostWickets, mostSixes, playerOfSeries }
+}
+
+function calculateProvisionalPlayerOfSeries(
+  battingStats: Map<string, SeriesBattingStat>,
+  bowlingStats: Map<string, SeriesBowlingStat>
+): SeriesStarEntry | null {
+  const playerIds = new Set([...battingStats.keys(), ...bowlingStats.keys()])
+  let leader:
+    | {
+        entry: SeriesStarEntry
+        score: number
+        runs: number
+        wickets: number
+      }
+    | null = null
+
+  for (const playerId of playerIds) {
+    const batting = battingStats.get(playerId)
+    const bowling = bowlingStats.get(playerId)
+    const player = batting?.player ?? bowling?.player
+    const teamName = batting?.teamName ?? bowling?.teamName
+
+    if (!player || !teamName) {
+      continue
+    }
+
+    const runs = batting?.runs ?? 0
+    const sixes = batting?.sixes ?? 0
+    const wickets = bowling?.wickets ?? 0
+    const matches = Math.max(batting?.matches ?? 0, bowling?.matches ?? 0)
+    const score = runs + wickets * 25 + sixes * 5
+
+    const candidate = {
+      entry: {
+        player,
+        teamName,
+        matches,
+        value: `${runs}R / ${wickets}W`,
+        label: "series impact",
+        detail: "Provisional pick",
+      },
+      score,
+      runs,
+      wickets,
+    }
+
+    if (
+      !leader ||
+      candidate.score > leader.score ||
+      (candidate.score === leader.score && candidate.runs > leader.runs) ||
+      (candidate.score === leader.score &&
+        candidate.runs === leader.runs &&
+        candidate.wickets > leader.wickets)
+    ) {
+      leader = candidate
+    }
+  }
+
+  return leader?.entry ?? null
 }
 
 function formatOvers(balls: number) {

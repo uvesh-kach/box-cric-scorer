@@ -100,7 +100,13 @@ export default function LiveMatch() {
    const canReselectBowler = Boolean(reselectBowlerSnapshot) && !waitingForNextBowler && !waitingForNextBatter;
    // The snapshot is cleared on the next scored ball, so its presence means the wicket is still safe to revert.
    const canUndoWicket = Boolean(undoWicketSnapshot) && (!waitingForNextBatter || inningsBreak);
-   const canChangeLiveConfig = match.currentInnings === 1 && (match.status === "live" || match.status === "innings_break");
+   const currentBattingTeamSymbol = resolveBattingTeam(match);
+   const currentBattingPlayers = currentBattingTeamSymbol === "A" ? match.playersA : match.playersB;
+   const isAllOut = match.wickets >= currentBattingPlayers.length - 1;
+   const canChangeLiveConfig =
+      match.currentInnings === 1 &&
+      (match.status === "live" || match.status === "innings_break") &&
+      !isAllOut;
    const configOversNumber = Number(configOvers);
    const minimumConfigOvers = match.status === "live" ? match.overs + 1 : match.oversPerInnings + 1;
    const configOversIsValid = Number.isInteger(configOversNumber) && configOversNumber >= minimumConfigOvers;
@@ -701,12 +707,14 @@ export default function LiveMatch() {
                      >
                         Start New Innings
                      </button>
-                     <button
-                        onClick={openChangeConfigDialog}
-                        className="w-full rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm font-medium text-amber-900"
-                     >
-                        Change Overs
-                     </button>
+                     {canChangeLiveConfig && (
+                        <button
+                           onClick={openChangeConfigDialog}
+                           className="w-full rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm font-medium text-amber-900"
+                        >
+                           Change Overs
+                        </button>
+                     )}
                      <div className="grid grid-cols-2 gap-2">
                         <button
                            onClick={undoLastBall}
